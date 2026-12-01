@@ -1,18 +1,34 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ listing.title }} - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for("static", filename="style.css") }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <div class="container">
+
         <h1>{{ listing.title }}</h1>
         <h2>Listing Details</h2>
+
         <p>{{ listing.description }}</p>
+
         <strong>${{ "%.2f"|format(listing.price) }}</strong>
-        <p><a href="{{ url_for("index") }}">Back to Marketplace</a></p>
+
+        {% if listing.status == "Sold" %}
+            <h2 style="color: red;">SOLD</h2>
+            <p>Sorry, this item is no longer available for purchase.</p>
+        {% else %}
+            <h2 style="color: green;">Available</h2>
+            <p>This item is available for purchase.</p>
+        {% endif %}
+
+        <p>
+            <a href="{{ url_for('index') }}">Back to Marketplace</a>
+        </p>
+
     </div>
 </body>
 </html>

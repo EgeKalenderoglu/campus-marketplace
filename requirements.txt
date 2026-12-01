@@ -9,3 +9,4 @@ SQLAlchemy==2.1.4
 typing_extensions==4.16.0
 Werkzeug==3.1.9
 openai==3.37.0
+python-dotenv==1.0.1

@@ -16,7 +16,9 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get(
     "SECRET_KEY", "dev-secret-change-before-deployment"
 )
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///marketplace.db"
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    "DATABASE_URL", "sqlite:///marketplace.db"
+)
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
@@ -77,7 +79,8 @@ def index():
     if q:
         listings = listings.filter(Listing.title.contains(q))
 
-    user = db.session.get(User, session.get("user_id"))
+    user_id = session.get("user_id")
+    user = db.session.get(User, user_id) if user_id is not None else None
 
     return render_template(
         "index.html",

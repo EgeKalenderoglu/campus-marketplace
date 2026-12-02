@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import os
-
+import secrets
 from flask import Flask, render_template, request, redirect, url_for, session, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -184,6 +184,9 @@ def account_settings():
         session.clear()
         return redirect(url_for("login"))
 
+    if "delete_account_token" not in session:
+        session["delete_account_token"] = secrets.token_hex(32)
+
     if request.method == "POST":
         new_username = request.form.get("username", "").strip()
 
@@ -226,6 +229,37 @@ def account_settings():
         "edit_profile.html",
         user=user
     )
+
+# Delete User Account
+@app.route("/delete-account", methods=["POST"])
+def delete_account():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    user = db.session.get(User, session["user_id"])
+
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    expected_token = session.get("delete_account_token")
+    submitted_token = request.form.get("csrf_token", "")
+
+    if (
+        not expected_token
+        or not submitted_token.isascii()
+        or not secrets.compare_digest(expected_token, submitted_token)
+    ):
+        abort(403)
+
+    Listing.query.filter_by(user_id=user.id).delete()
+
+    db.session.delete(user)
+    db.session.commit()
+
+    session.clear()
+
+    return redirect(url_for("index"))
 
 
 # Password recovery: request a reset link

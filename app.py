@@ -2,6 +2,7 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+from datetime import datetime, timezone
 import math
 import os
 import secrets
@@ -74,6 +75,50 @@ class SavedListing(db.Model):
     )
 
 
+MAX_MESSAGE_LENGTH = 2000
+
+
+class Conversation(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("listing_id", "buyer_id"),
+        db.CheckConstraint("buyer_id <> seller_id"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    listing_id = db.Column(
+        db.Integer, db.ForeignKey("listing.id", ondelete="CASCADE"), nullable=False
+    )
+    buyer_id = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_id = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+    listing = db.relationship("Listing")
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+
+    def other_participant(self, user_id):
+        return self.seller if self.buyer_id == user_id else self.buyer
+
+
+class Message(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    conversation_id = db.Column(
+        db.Integer, db.ForeignKey("conversation.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sender_id = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    content = db.Column(db.String(MAX_MESSAGE_LENGTH), nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    conversation = db.relationship("Conversation")
+    sender = db.relationship("User")
+
+
 def current_user():
     user_id = session.get("user_id")
     return db.session.get(User, user_id) if user_id is not None else None
@@ -83,6 +128,161 @@ def saved_listings_token():
     if "saved_listings_token" not in session:
         session["saved_listings_token"] = secrets.token_hex(32)
     return session["saved_listings_token"]
+
+
+def verify_messaging_csrf():
+    expected = session.get("messaging_token")
+    submitted = request.form.get("csrf_token", "")
+    if not expected or not submitted.isascii() or not secrets.compare_digest(expected, submitted):
+        abort(403)
+
+
+def render_conversation(listing, recipient, messages=(), content="", error=None):
+    if "messaging_token" not in session:
+        session["messaging_token"] = secrets.token_hex(32)
+    page = render_template(
+        "conversation.html",
+        listing=listing,
+        recipient=recipient,
+        messages=messages,
+        content=content,
+        error=error,
+        csrf_token=session["messaging_token"],
+        max_message_length=MAX_MESSAGE_LENGTH,
+    )
+    return page, 400 if error else 200
+
+
+def message_content():
+    verify_messaging_csrf()
+    content = request.form.get("content", "").strip()
+    if not content:
+        return content, "Enter a message."
+    if len(content) > MAX_MESSAGE_LENGTH:
+        return content, f"Messages can contain up to {MAX_MESSAGE_LENGTH} characters."
+    if "\x00" in content:
+        return content, "Your message contains an invalid character."
+    return content, None
+
+
+@app.get("/inbox")
+def inbox():
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    latest_message = (
+        db.select(db.func.max(Message.id))
+        .where(Message.conversation_id == Conversation.id)
+        .scalar_subquery()
+    )
+    conversations = db.session.scalars(
+        db.select(Conversation)
+        .where((Conversation.buyer_id == user.id) | (Conversation.seller_id == user.id))
+        .options(
+            db.joinedload(Conversation.listing),
+            db.joinedload(Conversation.buyer),
+            db.joinedload(Conversation.seller),
+        )
+        .order_by(latest_message.desc())
+    ).all()
+    return render_template("inbox.html", conversations=conversations, user=user)
+
+
+@app.route("/listings/<int:listing_id>/contact", methods=["GET", "POST"])
+def contact_seller(listing_id):
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        content, error = message_content()
+
+    listing = db.get_or_404(Listing, listing_id)
+    if listing.user_id is None or listing.user_id == user.id:
+        abort(403)
+
+    buyer_id = user.id
+    conversations = db.select(Conversation).filter_by(listing_id=listing_id, buyer_id=buyer_id)
+    conversation = db.session.scalar(conversations)
+    if conversation:
+        if request.method == "GET":
+            return redirect(url_for("view_conversation", conversation_id=conversation.id))
+        if error:
+            return show_conversation(conversation, buyer_id, content, error)
+        return send_message(conversation, buyer_id, content)
+    elif request.method == "GET":
+        return render_conversation(listing, listing.user)
+    elif error:
+        return render_conversation(listing, listing.user, content=content, error=error)
+
+    conversation = Conversation(listing_id=listing_id, buyer_id=buyer_id, seller_id=listing.user_id)
+    db.session.add(Message(conversation=conversation, sender_id=buyer_id, content=content))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        # Another first message may have created the thread concurrently.
+        conversation = db.session.scalar(conversations)
+        if conversation is None:
+            db.get_or_404(Listing, listing_id)
+            db.get_or_404(User, buyer_id)
+            raise
+        return send_message(conversation, buyer_id, content)
+    return redirect(url_for("view_conversation", conversation_id=conversation.id), code=303)
+
+
+def show_conversation(conversation, user_id, content="", error=None):
+    messages = db.session.scalars(
+        db.select(Message)
+        .filter_by(conversation_id=conversation.id)
+        .options(db.joinedload(Message.sender))
+        .order_by(Message.id)
+    ).all()
+    return render_conversation(
+        conversation.listing, conversation.other_participant(user_id), messages, content, error
+    )
+
+
+def send_message(conversation, sender_id, content):
+    conversation_id = conversation.id
+    db.session.add(Message(conversation_id=conversation_id, sender_id=sender_id, content=content))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        db.get_or_404(Conversation, conversation_id)
+        raise
+    return redirect(url_for("view_conversation", conversation_id=conversation_id), code=303)
+
+
+@app.route("/inbox/<int:conversation_id>", methods=["GET", "POST"])
+def view_conversation(conversation_id):
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    conversation = db.first_or_404(
+        db.select(Conversation)
+        .options(
+            db.joinedload(Conversation.listing),
+            db.joinedload(Conversation.buyer),
+            db.joinedload(Conversation.seller),
+        )
+        .where(
+            Conversation.id == conversation_id,
+            (Conversation.buyer_id == user.id) | (Conversation.seller_id == user.id),
+        )
+    )
+    if request.method == "POST":
+        content, error = message_content()
+        if error:
+            return show_conversation(conversation, user.id, content, error)
+        return send_message(conversation, user.id, content)
+    return show_conversation(conversation, user.id)
 
 
 # Password reset token helper
@@ -436,7 +636,8 @@ def buy_listing(listing_id):
 
     return render_template(
         "buy_listing.html",
-        listing=listing
+        listing=listing,
+        user=current_user(),
     )
 
 

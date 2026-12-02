@@ -37,6 +37,24 @@
 
             <button type="submit">Save Changes</button>
         </form>
+        
+        <hr>
+
+        <h2>Delete Account</h2>
+
+        <p>Deleting your account will permanently remove your account and all of your listings.</p>
+
+        <form method="POST"
+            action="{{ url_for('delete_account') }}"
+            onsubmit="return confirm('Are you sure you want to permanently delete your account and all of your listings?');">
+
+            <input type="hidden" name="csrf_token" value="{{ session['delete_account_token'] }}">
+
+            <button type="submit" style="background-color: red;">
+                Delete Account
+            </button>
+
+        </form>
 
         <a href="/">Back to Marketplace</a>
     </div>

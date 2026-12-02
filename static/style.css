@@ -1,62 +1,340 @@
-body {
-    font-family: Arial, sans-serif;
-    background-color: #f4f4f4;
-    margin: 0;
-    padding: 0;
+/* Global styling */
+* {
+    box-sizing: border-box;
 }
 
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    background: #f8fafc;
+    color: #1e293b;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+a:hover {
+    color: #1d4ed8;
+}
+
+h1, h2, h3 {
+    letter-spacing: -0.5px;
+}
+
+p {
+    line-height: 1.6;
+}
+
+/* Navigation */
+.navbar {
+    background: white;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 18px 0;
+}
+
+.nav-container {
+    max-width: 1280px;
+    width: 92%;
+    margin: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.brand {
+    font-size: 22px;
+    font-weight: 750;
+    color: #2563eb;
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+.nav-links > a:not(.button) {
+    color: #475569;
+    font-weight: 500;
+}
+
+.nav-links form {
+    margin: 0;
+}
+
+.nav-links button,
+.nav-links .button {
+    margin: 0;
+}
+
+/* Page containers */
 .container {
-    width: 90%;
-    max-width: 700px;
+    width: 92%;
+    max-width: 1100px;
     margin: 40px auto;
     background: white;
-    padding: 30px;
-    border-radius: 10px;
+    padding: 32px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
 }
 
-h1 {
-    margin-bottom: 25px;
-}
-
+/* Forms */
 form {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
 }
 
-.search-form {
-    margin-top: 25px;
+label {
+    font-weight: 600;
+    font-size: 14px;
 }
 
 input,
 textarea {
-    padding: 12px;
-    font-size: 16px;
+    width: 100%;
+    padding: 13px;
+    font: inherit;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: white;
+}
+
+input:focus,
+textarea:focus {
+    outline: 2px solid #93c5fd;
+    border-color: #2563eb;
 }
 
 textarea {
     min-height: 120px;
+    resize: vertical;
 }
 
+/* Buttons */
 button,
 .button {
-    background: #333;
+    background: #2563eb;
     color: white;
-    padding: 12px 18px;
+    padding: 12px 20px;
     border: none;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 600;
     text-decoration: none;
     cursor: pointer;
     display: inline-block;
+    text-align: center;
     margin-top: 10px;
+    transition: background 0.2s;
 }
 
+button:hover,
+.button:hover {
+    background: #1d4ed8;
+    color: white;
+}
+
+/* Search */
+.search-form {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    margin: 25px 0;
+}
+
+.search-form input {
+    flex: 1;
+    min-width: 0;
+}
+
+.search-form button {
+    margin: 0;
+}
+
+/* Listings */
 .listing {
-    border: 1px solid #ddd;
-    padding: 15px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    padding: 20px;
     margin-top: 15px;
-    border-radius: 6px;
+    border-radius: 12px;
+}
+
+.listing h3 {
+    margin-top: 0;
 }
 
 .error {
-    color: red;
+    color: #b91c1c;
+    background: #fef2f2;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+/* Footer */
+.footer {
+    text-align: center;
+    padding: 24px;
+    color: #64748b;
+    border-top: 1px solid #e2e8f0;
+    font-size: 14px;
+}
+
+/* Mobile layout */
+@media (max-width: 768px) {
+    .nav-container {
+        flex-direction: column;
+    }
+
+    .nav-links {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 14px;
+    }
+
+    .container {
+        padding: 20px;
+        margin: 20px auto;
+    }
+
+    .search-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+
+/* Homepage layout */
+main > .container {
+    max-width: 1280px;
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+/* Hero section */
+.hero {
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    border-radius: 20px;
+    padding: 48px;
+    margin-bottom: 32px;
+}
+
+.hero h1 {
+    font-size: clamp(32px, 4vw, 48px);
+    margin: 12px 0;
+    letter-spacing: -1.5px;
+}
+
+.hero p {
+    color: #64748b;
+}
+
+.hero .eyebrow {
+    color: #2563eb;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.hero .search-form {
+    max-width: 800px;
+    margin-bottom: 0;
+}
+
+/* Section heading */
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.section-heading h2 {
+    margin: 0;
+}
+
+.section-heading .button {
+    margin: 0;
+}
+
+/* Marketplace grid */
+.listing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.listing-grid .listing {
+    margin: 0;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+    transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.listing-grid .listing:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.listing-price {
+    font-size: 26px;
+    color: #1e293b;
+}
+
+.status-available {
+    color: #15803d;
+}
+
+.status-sold {
+    color: #b91c1c;
+}
+
+/* Subtle logout button */
+.nav-links form button {
+    background: transparent;
+    color: #64748b;
+    padding: 8px;
+    font-size: 14px;
+}
+
+.nav-links form button:hover {
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+/* Responsive marketplace */
+@media (max-width: 1000px) {
+    .listing-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .listing-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .hero {
+        padding: 24px;
+    }
+
+    .section-heading {
+        flex-wrap: wrap;
+    }
 }

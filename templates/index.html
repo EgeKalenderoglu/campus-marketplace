@@ -19,6 +19,7 @@
             <a class="button" href="{{ url_for('account_settings') }}">
                 Account Settings
             </a>
+            <a class="button" href="{{ url_for('saved_listings') }}">Saved Listings</a>
 
             <form method="POST" action="{{ url_for('logout') }}">
                 <button type="submit">Logout</button>
@@ -62,6 +63,12 @@
                             <strong style="color: green;">Available</strong>
                         {% endif %}
                     </p>
+
+                    {% if user %}
+                        {% with is_saved=listing.id in saved_listing_ids %}
+                            {% include "_bookmark_form.html" %}
+                        {% endwith %}
+                    {% endif %}
 
                     {% if user and listing.user_id == user.id %}
 

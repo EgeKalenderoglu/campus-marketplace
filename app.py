@@ -5,8 +5,11 @@ load_dotenv()
 import math
 import os
 import secrets
+import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, session, abort
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import event
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
@@ -23,6 +26,19 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
+
+
+def enable_sqlite_foreign_keys(connection, _):
+    if isinstance(connection, sqlite3.Connection):
+        cursor = connection.cursor()
+        try:
+            cursor.execute("PRAGMA foreign_keys=ON")
+        finally:
+            cursor.close()
+
+
+with app.app_context():
+    event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
 
 
 class User(db.Model):
@@ -46,6 +62,27 @@ class Listing(db.Model):
 
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     user = db.relationship("User", backref="listings")
+
+
+class SavedListing(db.Model):
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    listing_id = db.Column(
+        db.Integer, db.ForeignKey("listing.id", ondelete="CASCADE"),
+        primary_key=True, index=True
+    )
+
+
+def current_user():
+    user_id = session.get("user_id")
+    return db.session.get(User, user_id) if user_id is not None else None
+
+
+def saved_listings_token():
+    if "saved_listings_token" not in session:
+        session["saved_listings_token"] = secrets.token_hex(32)
+    return session["saved_listings_token"]
 
 
 # Password reset token helper
@@ -80,15 +117,83 @@ def index():
     if q:
         listings = listings.filter(Listing.title.contains(q))
 
-    user_id = session.get("user_id")
-    user = db.session.get(User, user_id) if user_id is not None else None
+    user = current_user()
+    saved_listing_ids = set()
+    if user:
+        saved_listing_ids = set(db.session.scalars(
+            db.select(SavedListing.listing_id).filter_by(user_id=user.id)
+        ))
 
     return render_template(
         "index.html",
         listings=listings.all(),
         q=q,
-        user=user
+        user=user,
+        saved_listing_ids=saved_listing_ids,
+        csrf_token=saved_listings_token() if user else None
     )
+
+
+@app.get("/saved-listings")
+def saved_listings():
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    listings = db.session.scalars(
+        db.select(Listing)
+        .join(SavedListing, SavedListing.listing_id == Listing.id)
+        .where(SavedListing.user_id == user.id)
+        .order_by(Listing.id.desc())
+    ).all()
+    return render_template(
+        "saved_listings.html", listings=listings, csrf_token=saved_listings_token()
+    )
+
+
+@app.post("/listings/<int:listing_id>/bookmark")
+def bookmark_listing(listing_id):
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    expected_token = session.get("saved_listings_token")
+    submitted_token = request.form.get("csrf_token", "")
+    if (
+        not expected_token
+        or not submitted_token.isascii()
+        or not secrets.compare_digest(expected_token, submitted_token)
+    ):
+        abort(403)
+
+    action = request.form.get("action")
+    if action not in ("save", "unsave"):
+        abort(400)
+
+    db.get_or_404(Listing, listing_id)
+    user_id = user.id
+    if action == "save":
+        db.session.add(SavedListing(user_id=user_id, listing_id=listing_id))
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            db.get_or_404(Listing, listing_id)
+            if db.session.get(SavedListing, (user_id, listing_id)) is None:
+                raise
+    else:
+        db.session.execute(
+            db.delete(SavedListing).filter_by(user_id=user_id, listing_id=listing_id)
+        )
+        db.session.commit()
+
+    if request.form.get("from_saved_listings") == "1":
+        return redirect(url_for("saved_listings"), code=303)
+
+    q = request.form.get("q")
+    return redirect(url_for("index", q=q or None), code=303)
 
 
 @app.route("/register", methods=["GET", "POST"])

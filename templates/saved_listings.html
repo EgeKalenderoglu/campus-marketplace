@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saved Listings - Campus Marketplace</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Saved Listings</h1>
+        <a class="button" href="{{ url_for('index') }}">Back to Marketplace</a>
+
+        {% for listing in listings %}
+            <div class="listing">
+                <h3>
+                    <a href="{{ url_for('buy_listing', listing_id=listing.id) }}">
+                        {{ listing.title }}
+                    </a>
+                </h3>
+                <p>{{ listing.description }}</p>
+                <strong>${{ "%.2f"|format(listing.price) }}</strong>
+                <p>
+                    Status:
+                    {% if listing.status == "Sold" %}
+                        <strong style="color: red;">Sold</strong>
+                    {% else %}
+                        <strong style="color: green;">Available</strong>
+                    {% endif %}
+                </p>
+                {% with is_saved=true, from_saved_listings=true %}
+                    {% include "_bookmark_form.html" %}
+                {% endwith %}
+            </div>
+        {% else %}
+            <p>You haven't saved any listings yet.</p>
+        {% endfor %}
+    </div>
+</body>
+</html>

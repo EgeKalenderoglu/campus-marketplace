@@ -2,6 +2,7 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import math
 import os
 import secrets
 from flask import Flask, render_template, request, redirect, url_for, session, abort
@@ -334,6 +335,13 @@ def buy_listing(listing_id):
     )
 
 
+def parse_listing_price(price):
+    price_value = float(price)
+    if not math.isfinite(price_value) or price_value < 0:
+        raise ValueError("Please enter a valid price.")
+    return price_value
+
+
 @app.route("/create", methods=["GET", "POST"])
 def create_listing():
     if "user_id" not in session:
@@ -351,9 +359,7 @@ def create_listing():
             )
 
         try:
-            price_value = float(price)
-            if price_value < 0:
-                raise ValueError
+            price_value = parse_listing_price(price)
         except ValueError:
             return render_template(
                 "create_listing.html",
@@ -425,9 +431,7 @@ def edit_listing(listing_id):
             )
 
         try:
-            price_value = float(price)
-            if price_value < 0:
-                raise ValueError
+            price_value = parse_listing_price(price)
         except ValueError:
             return render_template(
                 "edit_listing.html",

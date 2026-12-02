@@ -702,3 +702,83 @@ main > .container {
         padding: 16px;
     }
 }
+
+/* Listing details page */
+.product-details {
+    margin-top: 0;
+    padding: 36px;
+}
+
+.product-details .eyebrow {
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.product-details h1 {
+    font-size: 36px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+
+.product-price {
+    display: block;
+    font-size: 36px;
+    font-weight: 700;
+    margin: 16px 0;
+}
+
+.product-details .status-available,
+.product-details .status-sold {
+    font-weight: 600;
+}
+
+.product-details hr {
+    border: none;
+    border-top: 1px solid #e2e8f0;
+    margin: 28px 0;
+}
+
+.product-description {
+    color: #475569;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Seller information */
+.seller-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: #f8fafc;
+    padding: 18px;
+    border-radius: 12px;
+}
+
+.seller-info p {
+    margin: 0;
+}
+
+.contact-button {
+    display: block;
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px;
+}
+
+/* Mobile listing details */
+@media (max-width: 600px) {
+    .product-details {
+        padding: 24px;
+    }
+
+    .product-details h1 {
+        font-size: 28px;
+    }
+
+    .product-price {
+        font-size: 30px;
+    }
+}

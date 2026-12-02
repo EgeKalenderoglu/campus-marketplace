@@ -1,56 +1,55 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Listing - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
 
-    <div class="container">
-        <h1>Edit Listing</h1>
+{% block title %}Edit Listing - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="settings-container">
+
+    <h1>Edit Listing</h1>
+
+    <p class="settings-subtitle">
+        Update your item's information and asking price.
+    </p>
+
+    <section class="settings-card">
+
+        <h2>Listing Details</h2>
 
         {% if error %}
-            <p style="color: red;">{{ error }}</p>
+            <p class="error">{{ error }}</p>
         {% endif %}
 
         <form method="POST">
-            <label for="title">Title</label>
-            <input
-                type="text"
-                id="title"
-                name="title"
-                value="{{ listing.title }}"
-                required
-            >
+
+            <label for="title">Item Title</label>
+            <input type="text" id="title" name="title"
+                   value="{{ listing.title }}" required>
 
             <label for="description">Description</label>
-            <textarea
-                id="description"
-                name="description"
-                required
-            >{{ listing.description }}</textarea>
+            <textarea id="description" name="description"
+                      required>{{ listing.description }}</textarea>
 
             <label for="price">Price ($)</label>
-            <input
-                type="number"
-                id="price"
-                name="price"
-                step="0.01"
-                min="0"
-                value="{{ listing.price }}"
-                required
-            >
+            <input type="number" id="price" name="price"
+                   step="0.01" min="0"
+                   value="{{ listing.price }}" required>
+
+            <small class="field-hint">
+                Enter your asking price in US dollars.
+            </small>
 
             <button type="submit">Save Changes</button>
+
         </form>
 
-        <p>
-            <a href="{{ url_for('index') }}">Cancel and go back</a>
-        </p>
-    </div>
+    </section>
 
-</body>
-</html>
+    <a class="back-link" href="{{ url_for('index') }}">
+        &larr; Cancel and Return to Marketplace
+    </a>
+
+</div>
+
+{% endblock %}

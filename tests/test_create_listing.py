@@ -2,8 +2,20 @@ import app as app_module
 from app import app, db, Listing
 
 
-def test_create_listing_page_loads():
+def test_create_listing_requires_login():
     client = app.test_client()
+
+    response = client.get("/create")
+
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_create_listing_page_loads_when_logged_in():
+    client = app.test_client()
+
+    with client.session_transaction() as session:
+        session["user_id"] = 1
 
     response = client.get("/create")
 
@@ -11,8 +23,8 @@ def test_create_listing_page_loads():
     assert b"Create Listing" in response.data
 
 
-def test_create_listing_requires_all_fields():
-    client = app.test_client()
+def test_create_listing_requires_all_fields(simulated_login_client):
+    client = simulated_login_client
 
     response = client.post(
         "/create",
@@ -27,8 +39,8 @@ def test_create_listing_requires_all_fields():
     assert b"All fields are required" in response.data
 
 
-def test_create_listing_rejects_invalid_price():
-    client = app.test_client()
+def test_create_listing_rejects_invalid_price(simulated_login_client):
+    client = simulated_login_client
 
     response = client.post(
         "/create",
@@ -43,7 +55,7 @@ def test_create_listing_rejects_invalid_price():
     assert b"Please enter a valid price" in response.data
 
 
-def test_create_listing_saves_valid_listing(monkeypatch):
+def test_create_listing_saves_valid_listing(monkeypatch, simulated_login_client):
     monkeypatch.setattr(
         app_module.moderation,
         "moderate_listing",
@@ -58,7 +70,7 @@ def test_create_listing_saves_valid_listing(monkeypatch):
     with app.app_context():
         db.create_all()
 
-    client = app.test_client()
+    client = simulated_login_client
     test_title = "ZZZ Valid Listing Test 98765"
 
     try:
@@ -87,7 +99,7 @@ def test_create_listing_saves_valid_listing(monkeypatch):
             db.session.commit()
 
 
-def test_flagged_listing_is_not_saved(monkeypatch):
+def test_flagged_listing_is_not_saved(monkeypatch, simulated_login_client):
     test_title = "ZZZ Flagged Integration Test 98765"
 
     monkeypatch.setattr(
@@ -104,7 +116,7 @@ def test_flagged_listing_is_not_saved(monkeypatch):
     with app.app_context():
         db.create_all()
 
-    client = app.test_client()
+    client = simulated_login_client
     response = client.post(
         "/create",
         data={
@@ -121,7 +133,7 @@ def test_flagged_listing_is_not_saved(monkeypatch):
         assert Listing.query.filter_by(title=test_title).first() is None
 
 
-def test_moderation_failure_does_not_publish_listing(monkeypatch):
+def test_moderation_failure_does_not_publish_listing(monkeypatch, simulated_login_client):
     test_title = "ZZZ Moderation Failure Test 98765"
 
     monkeypatch.setattr(
@@ -138,7 +150,7 @@ def test_moderation_failure_does_not_publish_listing(monkeypatch):
     with app.app_context():
         db.create_all()
 
-    client = app.test_client()
+    client = simulated_login_client
     response = client.post(
         "/create",
         data={

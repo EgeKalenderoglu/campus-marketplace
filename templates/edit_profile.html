@@ -1,0 +1,44 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Account Settings - Campus Marketplace</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Account Settings</h1>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        {% if message %}
+            <p>{{ message }}</p>
+        {% endif %}
+
+        <form method="POST">
+            <label>Username</label>
+            <input
+                type="text"
+                name="username"
+                value="{{ user.username }}"
+                maxlength="80"
+                required
+            >
+
+            <label>Email Address</label>
+            <input
+                type="email"
+                value="{{ user.email }}"
+                disabled
+            >
+
+            <button type="submit">Save Changes</button>
+        </form>
+
+        <a href="/">Back to Marketplace</a>
+    </div>
+</body>
+</html>

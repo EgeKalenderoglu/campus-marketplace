@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,12 +9,26 @@
 </head>
 
 <body>
-
     <div class="container">
 
         <h1>Campus Marketplace</h1>
 
-        <a class="button" href="/create">Create Listing</a>
+        {% if user %}
+            <p>Welcome, {{ user.username }}!</p>
+
+            <a class="button" href="{{ url_for('account_settings') }}">
+                Account Settings
+            </a>
+
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button type="submit">Logout</button>
+            </form>
+        {% else %}
+            <a class="button" href="{{ url_for('login') }}">Login</a>
+            <a class="button" href="{{ url_for('register') }}">Register</a>
+        {% endif %}
+
+        <a class="button" href="{{ url_for('create_listing') }}">Create Listing</a>
 
         <form method="get" class="search-form">
             <input type="text" name="q" value="{{ q }}" placeholder="Type here to search listings">
@@ -28,13 +43,48 @@
             {% for listing in listings %}
 
                 <div class="listing">
-                    <h3><a href="{{ url_for('buy_listing', listing_id=listing.id) }}">{{ listing.title }}</a></h3>
+
+                    <h3>
+                        <a href="{{ url_for('buy_listing', listing_id=listing.id) }}">
+                            {{ listing.title }}
+                        </a>
+                    </h3>
 
                     <p>{{ listing.description }}</p>
 
-                    <strong>
-                        ${{ "%.2f"|format(listing.price) }}
-                    </strong>
+                    <strong>${{ "%.2f"|format(listing.price) }}</strong>
+
+                    <p>
+                        Status:
+                        {% if listing.status == "Sold" %}
+                            <strong style="color: red;">Sold</strong>
+                        {% else %}
+                            <strong style="color: green;">Available</strong>
+                        {% endif %}
+                    </p>
+
+                    {% if user and listing.user_id == user.id %}
+
+                        <form method="GET"
+                              action="{{ url_for('edit_listing', listing_id=listing.id) }}">
+                            <button type="submit">Edit Listing</button>
+                        </form>
+
+                        {% if listing.status == "Available" %}
+                            <form method="POST"
+                                  action="{{ url_for('mark_sold', listing_id=listing.id) }}">
+                                <button type="submit">Mark as Sold</button>
+                            </form>
+                        {% endif %}
+
+                        <form method="POST"
+                              action="{{ url_for('delete_listing', listing_id=listing.id) }}"
+                              onsubmit="return confirm('Are you sure you want to permanently delete this listing?');">
+                            <button type="submit">Delete Listing</button>
+                        </form>
+
+                    {% endif %}
+
                 </div>
 
             {% endfor %}
@@ -50,6 +100,5 @@
         {% endif %}
 
     </div>
-
 </body>
 </html>

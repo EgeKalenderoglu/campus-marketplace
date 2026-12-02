@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,6 +13,12 @@
         <h2>Listing Details</h2>
 
         <p>{{ listing.description }}</p>
+
+        {% if listing.user %}
+            <p><strong>Seller:</strong> {{ listing.user.username }}</p>
+        {% else %}
+            <p><strong>Seller:</strong> Unknown</p>
+        {% endif %}
 
         <strong>${{ "%.2f"|format(listing.price) }}</strong>
 

@@ -1,0 +1,13 @@
+<form method="POST" action="{{ url_for('bookmark_listing', listing_id=listing.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if from_saved_listings %}
+        <input type="hidden" name="from_saved_listings" value="1">
+    {% elif q %}
+        <input type="hidden" name="q" value="{{ q }}">
+    {% endif %}
+    {% if is_saved %}
+        <button type="submit" name="action" value="unsave">Unsave Listing</button>
+    {% else %}
+        <button type="submit" name="action" value="save">Save Listing</button>
+    {% endif %}
+</form>

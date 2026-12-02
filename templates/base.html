@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Campus Marketplace{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-container">
+            <a class="brand" href="{{ url_for('index') }}">
+                Campus Marketplace
+            </a>
+
+            <div class="nav-links">
+                <a href="{{ url_for('index') }}">Marketplace</a>
+
+                {% if user %}
+                    <a href="{{ url_for('saved_listings') }}">Saved</a>
+                    <a href="{{ url_for('inbox') }}">Messages</a>
+                    <a href="{{ url_for('account_settings') }}">Account</a>
+                    <a class="button" href="{{ url_for('create_listing') }}">+ Sell</a>
+
+                    <form method="POST" action="{{ url_for('logout') }}">
+                        <button type="submit">Logout</button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('login') }}">Login</a>
+                    <a class="button" href="{{ url_for('register') }}">Sign Up</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>Campus Marketplace | Built for students, by students.</p>
+    </footer>
+
+</body>
+</html>

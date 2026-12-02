@@ -1,28 +1,64 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inbox - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <h1>Inbox</h1>
-        <a class="button" href="{{ url_for('index') }}">Back to Marketplace</a>
+{% extends "base.html" %}
+
+{% block title %}Messages - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="messages-container">
+
+    <h1>Messages</h1>
+
+    <p class="settings-subtitle">
+        Connect with other students about marketplace listings.
+    </p>
+
+    <div class="inbox-list">
 
         {% for conversation in conversations %}
-            <div class="listing">
-                <h2>
-                    <a href="{{ url_for('view_conversation', conversation_id=conversation.id) }}">
-                        {{ conversation.listing.title }}
-                    </a>
-                </h2>
-                <p>Conversation with {{ conversation.other_participant(user.id).username }}</p>
-            </div>
+
+            <a class="conversation-card"
+               href="{{ url_for('view_conversation', conversation_id=conversation.id) }}">
+
+                <div class="conversation-avatar">
+                    {{ conversation.other_participant(user.id).username[0]|upper }}
+                </div>
+
+                <div class="conversation-info">
+
+                    <h3>
+                        Conversation with {{ conversation.other_participant(user.id).username }}
+                    </h3>
+
+                    <p>{{ conversation.listing.title }}</p>
+
+                </div>
+
+                <span class="conversation-arrow">&rsaquo;</span>
+
+            </a>
+
         {% else %}
-            <p>You have no conversations yet.</p>
+
+            <div class="settings-card">
+                <h2>You have no conversations yet.</h2>
+                <p class="settings-subtitle">
+                    Start a conversation with a seller
+                    by exploring the marketplace.
+                </p>
+
+                <a class="button" href="{{ url_for('index') }}">
+                    Browse Marketplace
+                </a>
+            </div>
+
         {% endfor %}
+
     </div>
-</body>
-</html>
+
+    <a class="back-link" href="{{ url_for('index') }}">
+        &larr; Back to Marketplace
+    </a>
+
+</div>
+
+{% endblock %}

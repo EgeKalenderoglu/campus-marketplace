@@ -1,43 +1,73 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ listing.title }} - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
+
+{% extends "base.html" %}
+
+{% block title %}{{ listing.title }} - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="settings-container">
+
+    <a class="chat-back" href="{{ url_for('index') }}">
+        &larr; Back to Marketplace
+    </a>
+
+    <section class="settings-card product-details">
+
+        <p class="eyebrow">CAMPUS MARKETPLACE</p>
 
         <h1>{{ listing.title }}</h1>
-        <h2>Listing Details</h2>
 
-        <p>{{ listing.description }}</p>
-
-        {% if listing.user %}
-            <p><strong>Seller:</strong> {{ listing.user.username }}</p>
-        {% else %}
-            <p><strong>Seller:</strong> Unknown</p>
-        {% endif %}
-
-        <strong>${{ "%.2f"|format(listing.price) }}</strong>
+        <strong class="product-price">
+            ${{ "%.2f"|format(listing.price) }}
+        </strong>
 
         {% if listing.status == "Sold" %}
-            <h2 style="color: red;">SOLD</h2>
+            <p class="status-sold">SOLD</p>
             <p>Sorry, this item is no longer available for purchase.</p>
         {% else %}
-            <h2 style="color: green;">Available</h2>
+            <p class="status-available">Available</p>
             <p>This item is available for purchase.</p>
         {% endif %}
 
+        <hr>
+
+        <h2>Listing Details</h2>
+
+        <p class="product-description">{{ listing.description }}</p>
+
+        <hr>
+
+        <h2>Seller Information</h2>
+
+        <div class="seller-info">
+
+            <div class="conversation-avatar">
+                {% if listing.user %}
+                    {{ listing.user.username[0]|upper }}
+                {% else %}
+                    ?
+                {% endif %}
+            </div>
+
+            <div>
+                {% if listing.user %}
+                    <p><strong>Seller:</strong> {{ listing.user.username }}</p>
+                {% else %}
+                    <p><strong>Seller:</strong> Unknown</p>
+                {% endif %}
+            </div>
+
+        </div>
+
         {% if listing.user_id is not none and (not user or user.id != listing.user_id) %}
-            <a class="button" href="{{ url_for('contact_seller', listing_id=listing.id) }}">Contact Seller</a>
+            <a class="button contact-button"
+               href="{{ url_for('contact_seller', listing_id=listing.id) }}">
+                Contact Seller
+            </a>
         {% endif %}
 
-        <p>
-            <a href="{{ url_for('index') }}">Back to Marketplace</a>
-        </p>
+    </section>
 
-    </div>
-</body>
-</html>
+</div>
+
+{% endblock %}

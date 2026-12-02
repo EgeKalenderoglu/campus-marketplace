@@ -1,46 +1,40 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
+{% block content %}
 
-<body>
-    <div class="container">
+<div class="container">
 
-        <h1>Campus Marketplace</h1>
-
+    <section class="hero">
         {% if user %}
-            <p>Welcome, {{ user.username }}!</p>
-
-            <a class="button" href="{{ url_for('account_settings') }}">
-                Account Settings
-            </a>
-            <a class="button" href="{{ url_for('saved_listings') }}">Saved Listings</a>
-            <a class="button" href="{{ url_for('inbox') }}">Inbox</a>
-
-            <form method="POST" action="{{ url_for('logout') }}">
-                <button type="submit">Logout</button>
-            </form>
+            <p class="eyebrow">Welcome back, {{ user.username }}!</p>
         {% else %}
-            <a class="button" href="{{ url_for('login') }}">Login</a>
-            <a class="button" href="{{ url_for('register') }}">Register</a>
+            <p class="eyebrow">Built for students, by students</p>
         {% endif %}
 
-        <a class="button" href="{{ url_for('create_listing') }}">Create Listing</a>
+        <h1>Buy smarter. Sell locally.</h1>
 
-        <form method="get" class="search-form">
-            <input type="text" name="q" value="{{ q }}" placeholder="Type here to search listings">
+        <p>Discover affordable finds from your student community.</p>
+
+        <form method="GET" class="search-form">
+            <input type="text" name="q" value="{{ q }}"
+                   placeholder="Search for textbooks, electronics, furniture...">
             <button type="submit">Search</button>
-            <a href="/">Reset search</a>
+            {% if q %}
+                <a href="{{ url_for('index') }}">Reset search</a>
+            {% endif %}
         </form>
+    </section>
 
+    <div class="section-heading">
         <h2>Available Listings</h2>
+        <a class="button" href="{{ url_for('create_listing') }}">
+            + Sell an Item
+        </a>
+    </div>
 
-        {% if listings %}
+    {% if listings %}
+
+        <div class="listing-grid">
 
             {% for listing in listings %}
 
@@ -52,16 +46,18 @@
                         </a>
                     </h3>
 
-                    <p>{{ listing.description }}</p>
+                    <strong class="listing-price">
+                        ${{ "%.2f"|format(listing.price) }}
+                    </strong>
 
-                    <strong>${{ "%.2f"|format(listing.price) }}</strong>
+                    <p>{{ listing.description }}</p>
 
                     <p>
                         Status:
                         {% if listing.status == "Sold" %}
-                            <strong style="color: red;">Sold</strong>
+                            <strong class="status-sold">Sold</strong>
                         {% else %}
-                            <strong style="color: green;">Available</strong>
+                            <strong class="status-available">Available</strong>
                         {% endif %}
                     </p>
 
@@ -97,16 +93,18 @@
 
             {% endfor %}
 
+        </div>
+
+    {% else %}
+
+        {% if q %}
+            <p>No listings found.</p>
         {% else %}
-
-            {% if q %}
-                <p>No listings found.</p>
-            {% else %}
-                <p>No listings have been posted yet.</p>
-            {% endif %}
-
+            <p>No listings have been posted yet.</p>
         {% endif %}
 
-    </div>
-</body>
-</html>
+    {% endif %}
+
+</div>
+
+{% endblock %}

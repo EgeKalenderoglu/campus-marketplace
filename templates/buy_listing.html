@@ -25,6 +25,10 @@
             <p>This item is available for purchase.</p>
         {% endif %}
 
+        {% if listing.user_id is not none and (not user or user.id != listing.user_id) %}
+            <a class="button" href="{{ url_for('contact_seller', listing_id=listing.id) }}">Contact Seller</a>
+        {% endif %}
+
         <p>
             <a href="{{ url_for('index') }}">Back to Marketplace</a>
         </p>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inbox - Campus Marketplace</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Inbox</h1>
+        <a class="button" href="{{ url_for('index') }}">Back to Marketplace</a>
+
+        {% for conversation in conversations %}
+            <div class="listing">
+                <h2>
+                    <a href="{{ url_for('view_conversation', conversation_id=conversation.id) }}">
+                        {{ conversation.listing.title }}
+                    </a>
+                </h2>
+                <p>Conversation with {{ conversation.other_participant(user.id).username }}</p>
+            </div>
+        {% else %}
+            <p>You have no conversations yet.</p>
+        {% endfor %}
+    </div>
+</body>
+</html>

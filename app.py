@@ -123,6 +123,9 @@ def current_user():
     user_id = session.get("user_id")
     return db.session.get(User, user_id) if user_id is not None else None
 
+@app.context_processor
+def inject_user():
+    return {"user": current_user()}
 
 def saved_listings_token():
     if "saved_listings_token" not in session:

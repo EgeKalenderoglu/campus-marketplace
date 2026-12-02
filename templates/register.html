@@ -1,34 +1,61 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Register - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <h1>Create Account</h1>
+{% block title %}Sign Up - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="auth-container">
+
+    <div class="auth-card">
+
+        <p class="eyebrow">CAMPUS MARKETPLACE</p>
+
+        <h1>Join your campus.</h1>
+        <p class="auth-subtitle">
+            Create an account to start buying and selling with other students.
+        </p>
 
         {% if error %}
             <p class="error">{{ error }}</p>
         {% endif %}
 
         <form method="POST">
-            <label>Username</label>
-            <input type="text" name="username" required>
 
-            <label>Student Email (.edu)</label>
-            <input type="email" name="email" required>
+            <label for="username">Username</label>
+            <input id="username" type="text" name="username"
+                   placeholder="Choose a username" required>
 
-            <label>Password</label>
-            <input type="password" name="password" minlength="8" required>
+            <label for="email">Student Email</label>
+            <input id="email" type="email" name="email"
+                   placeholder="you@university.edu" required>
 
-            <button type="submit">Register</button>
+            <small class="field-hint">
+                You must use a university email ending in .edu.
+            </small>
+
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password"
+                   placeholder="Create a password" minlength="8" required>
+
+            <small class="field-hint">
+                Your password must be at least 8 characters.
+            </small>
+
+            <button type="submit">Create Account</button>
+
         </form>
 
-        <p>Already registered? <a href="{{ url_for('login') }}">Login</a></p>
-        <a href="/">Back to Marketplace</a>
+        <p class="auth-bottom">
+            Already have an account?
+            <a href="{{ url_for('login') }}">Log In</a>
+        </p>
+
+        <a class="back-link" href="{{ url_for('index') }}">
+            &larr; Back to Marketplace
+        </a>
+
     </div>
-</body>
-</html>
+
+</div>
+
+{% endblock %}

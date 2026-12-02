@@ -338,3 +338,367 @@ main > .container {
         flex-wrap: wrap;
     }
 }
+
+/* Login and registration pages */
+.auth-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 20px;
+}
+
+.auth-card {
+    background: white;
+    width: 100%;
+    max-width: 460px;
+    padding: 40px;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+}
+
+.auth-card .eyebrow {
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.auth-card h1 {
+    font-size: 32px;
+    margin: 12px 0;
+}
+
+.auth-subtitle {
+    color: #64748b;
+    margin-bottom: 28px;
+}
+
+.auth-card label {
+    margin-top: 6px;
+}
+
+.auth-card button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px;
+}
+
+.forgot-link {
+    font-size: 14px;
+    text-align: right;
+}
+
+.field-hint {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.auth-bottom {
+    text-align: center;
+    font-size: 14px;
+    margin-top: 24px;
+    color: #64748b;
+}
+
+.auth-bottom a {
+    font-weight: 600;
+}
+
+.back-link {
+    display: block;
+    text-align: center;
+    font-size: 14px;
+    margin-top: 20px;
+    color: #64748b;
+}
+
+/* Mobile authentication layout */
+@media (max-width: 600px) {
+    .auth-container {
+        padding: 30px 16px;
+    }
+
+    .auth-card {
+        padding: 24px;
+    }
+}
+
+/* Account settings */
+.settings-container {
+    width: 92%;
+    max-width: 760px;
+    margin: 40px auto;
+}
+
+.settings-container h1 {
+    margin-bottom: 8px;
+    font-size: 32px;
+}
+
+.settings-subtitle {
+    color: #64748b;
+    margin-top: 0;
+}
+
+.settings-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 28px;
+    margin-top: 24px;
+}
+
+.settings-card h2 {
+    font-size: 21px;
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.settings-card button {
+    align-self: flex-start;
+}
+
+.settings-card input:disabled {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+/* Success message */
+.success-message {
+    background: #f0fdf4;
+    color: #15803d;
+    padding: 14px;
+    border-radius: 8px;
+}
+
+/* Account deletion */
+.danger-zone {
+    border-color: #fecaca;
+}
+
+.danger-zone h2 {
+    color: #b91c1c;
+}
+
+.danger-zone p {
+    color: #64748b;
+}
+
+.danger-button {
+    background: white;
+    color: #dc2626;
+    border: 1px solid #dc2626;
+}
+
+.danger-button:hover {
+    background: #dc2626;
+    color: white;
+}
+
+/* Mobile account settings */
+@media (max-width: 600px) {
+    .settings-card {
+        padding: 20px;
+    }
+
+    .settings-card button {
+        width: 100%;
+    }
+}
+
+/* Messaging pages */
+.messages-container {
+    width: 92%;
+    max-width: 900px;
+    margin: 40px auto;
+}
+
+/* Inbox */
+.inbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 28px;
+}
+
+.conversation-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 22px;
+    color: #1e293b;
+    transition: background 0.2s;
+}
+
+.conversation-card:hover {
+    background: #eff6ff;
+}
+
+.conversation-avatar {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    background: #dbeafe;
+    color: #2563eb;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.conversation-info {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.conversation-info h3 {
+    margin: 0 0 5px;
+    font-size: 17px;
+}
+
+.conversation-info p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.conversation-arrow {
+    font-size: 28px;
+    color: #94a3b8;
+}
+
+/* Chat layout */
+.chat-back {
+    display: inline-block;
+    margin-bottom: 20px;
+}
+
+.chat-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.chat-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.view-listing {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Message bubbles */
+.chat-messages {
+    background: #f8fafc;
+    padding: 24px;
+    min-height: 350px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.message-row {
+    display: flex;
+}
+
+.message-row.sent {
+    justify-content: flex-end;
+}
+
+.message-row.received {
+    justify-content: flex-start;
+}
+
+.message-bubble {
+    max-width: 75%;
+    padding: 14px 18px;
+    border-radius: 16px;
+    overflow-wrap: anywhere;
+}
+
+.sent .message-bubble {
+    background: #2563eb;
+    color: white;
+    border-bottom-right-radius: 4px;
+}
+
+.received .message-bubble {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 4px;
+}
+
+.message-bubble strong {
+    font-size: 12px;
+}
+
+.message-content {
+    margin: 8px 0;
+    white-space: pre-wrap;
+}
+
+.message-bubble time {
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+.empty-chat {
+    text-align: center;
+    color: #64748b;
+}
+
+/* Message composition */
+.message-form {
+    padding: 22px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.message-form textarea {
+    min-height: 80px;
+}
+
+.message-form button {
+    align-self: flex-end;
+}
+
+/* Mobile messaging */
+@media (max-width: 600px) {
+    .chat-header {
+        flex-wrap: wrap;
+        padding: 16px;
+    }
+
+    .chat-messages {
+        padding: 16px;
+    }
+
+    .message-bubble {
+        max-width: 90%;
+    }
+
+    .message-form {
+        padding: 16px;
+    }
+
+    .message-form button {
+        width: 100%;
+    }
+
+    .conversation-card {
+        padding: 16px;
+    }
+}

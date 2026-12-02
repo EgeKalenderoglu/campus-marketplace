@@ -1,37 +1,90 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Messages about {{ listing.title }} - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <h1>Messages about {{ listing.title }}</h1>
-        <p>Conversation with {{ recipient.username }}</p>
-        <a class="button" href="{{ url_for('inbox') }}">Back to Inbox</a>
-        <a class="button" href="{{ url_for('buy_listing', listing_id=listing.id) }}">View Listing</a>
 
-        {% for message in messages %}
-            <article class="listing">
-                <strong>{{ message.sender.username }}</strong>
-                <time datetime="{{ message.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}">
-                    {{ message.created_at.strftime('%b %d, %Y, %H:%M UTC') }}
-                </time>
-                <p class="message-content">{{ message.content }}</p>
-            </article>
-        {% endfor %}
+{% extends "base.html" %}
 
-        <form class="message-form" method="post">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label for="content">Message</label>
+{% block title %}Messages - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="messages-container">
+
+    <a class="chat-back" href="{{ url_for('inbox') }}">
+        &larr; Back to Messages
+    </a>
+
+    <div class="chat-card">
+
+        <div class="chat-header">
+
+            <div class="conversation-avatar">
+                {{ recipient.username[0]|upper }}
+            </div>
+
+            <div class="conversation-info">
+                <h3>{{ recipient.username }}</h3>
+                <p>{{ listing.title }}</p>
+            </div>
+
+            <a class="view-listing"
+               href="{{ url_for('buy_listing', listing_id=listing.id) }}">
+                View Listing
+            </a>
+
+        </div>
+
+        <div class="chat-messages">
+
+            {% for message in messages %}
+
+                <div class="message-row {% if message.sender.id == user.id %}sent{% else %}received{% endif %}">
+
+                    <div class="message-bubble">
+
+                        <strong>{{ message.sender.username }}</strong>
+
+                        <p class="message-content">
+                            {{ message.content }}
+                        </p>
+
+                        <time datetime="{{ message.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}">
+                            {{ message.created_at.strftime('%b %d, %Y, %H:%M UTC') }}
+                        </time>
+
+                    </div>
+
+                </div>
+
+            {% else %}
+
+                <p class="empty-chat">
+                    Start your conversation by sending a message below.
+                </p>
+
+            {% endfor %}
+
+        </div>
+
+        <form class="message-form" method="POST">
+
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_token }}">
+
             {% if error %}
                 <p class="error" role="alert">{{ error }}</p>
             {% endif %}
-            <textarea id="content" name="content" maxlength="{{ max_message_length }}" required>{{ content }}</textarea>
+
+            <label for="content">Message</label>
+
+            <textarea id="content" name="content"
+                      maxlength="{{ max_message_length }}"
+                      placeholder="Type your message..."
+                      required>{{ content }}</textarea>
+
             <button type="submit">Send Message</button>
+
         </form>
+
     </div>
-</body>
-</html>
+
+</div>
+
+{% endblock %}

@@ -1,62 +1,80 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Account Settings - Campus Marketplace</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <h1>Account Settings</h1>
+{% block title %}Account Settings - Campus Marketplace{% endblock %}
 
-        {% if error %}
-            <p class="error">{{ error }}</p>
-        {% endif %}
+{% block content %}
 
-        {% if message %}
-            <p>{{ message }}</p>
-        {% endif %}
+<div class="settings-container">
+
+    <h1>Account Settings</h1>
+    <p class="settings-subtitle">
+        Manage your profile and account preferences.
+    </p>
+
+    {% if error %}
+        <p class="error">{{ error }}</p>
+    {% endif %}
+
+    {% if message %}
+        <p class="success-message">{{ message }}</p>
+    {% endif %}
+
+    <section class="settings-card">
+
+        <h2>Personal Information</h2>
+        <p class="settings-subtitle">Update your profile details.</p>
 
         <form method="POST">
-            <label>Username</label>
-            <input
-                type="text"
-                name="username"
-                value="{{ user.username }}"
-                maxlength="80"
-                required
-            >
 
-            <label>Email Address</label>
-            <input
-                type="email"
-                value="{{ user.email }}"
-                disabled
-            >
+            <label for="username">Username</label>
+            <input id="username" type="text"
+                   name="username"
+                   value="{{ user.username }}"
+                   maxlength="80" required>
+
+            <label for="email">Student Email</label>
+            <input id="email" type="email"
+                   value="{{ user.email }}" disabled>
+
+            <small class="field-hint">
+                Your student email cannot be changed.
+            </small>
 
             <button type="submit">Save Changes</button>
+
         </form>
-        
-        <hr>
 
-        <h2>Delete Account</h2>
+    </section>
 
-        <p>Deleting your account will permanently remove your account and all of your listings.</p>
+    <section class="settings-card danger-zone">
+
+        <h2>Danger Zone</h2>
+
+        <p>
+            Deleting your account will permanently remove
+            your account and all of your listings.
+            This action cannot be undone.
+        </p>
 
         <form method="POST"
-            action="{{ url_for('delete_account') }}"
-            onsubmit="return confirm('Are you sure you want to permanently delete your account and all of your listings?');">
+              action="{{ url_for('delete_account') }}"
+              onsubmit="return confirm('Are you sure you want to permanently delete your account and all of your listings?');">
 
-            <input type="hidden" name="csrf_token" value="{{ session['delete_account_token'] }}">
+            <input type="hidden" name="csrf_token"
+                   value="{{ session['delete_account_token'] }}">
 
-            <button type="submit" style="background-color: red;">
+            <button class="danger-button" type="submit">
                 Delete Account
             </button>
 
         </form>
 
-        <a href="/">Back to Marketplace</a>
-    </div>
-</body>
-</html>
+    </section>
+
+    <a class="back-link" href="{{ url_for('index') }}">
+        &larr; Back to Marketplace
+    </a>
+
+</div>
+
+{% endblock %}

@@ -18,6 +18,7 @@
                 <a href="{{ url_for('index') }}">Marketplace</a>
 
                 {% if user %}
+                    <a href="{{ url_for('my_listings') }}">My Listings</a>
                     <a href="{{ url_for('saved_listings') }}">Saved</a>
                     <a href="{{ url_for('inbox') }}">Messages</a>
                     <a href="{{ url_for('account_settings') }}">Account</a>

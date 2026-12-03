@@ -1,0 +1,109 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Listings - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="container">
+
+    <section class="hero">
+        <p class="eyebrow">Manage your marketplace activity</p>
+        <h1>My Listings</h1>
+        <p>View and manage the items you've posted.</p>
+    </section>
+
+    <div class="listing-grid">
+
+        <div class="listing">
+            <p class="eyebrow">Total Listings</p>
+            <h2>{{ total_count }}</h2>
+        </div>
+
+        <div class="listing">
+            <p class="eyebrow">Available</p>
+            <h2 class="status-available">{{ available_count }}</h2>
+        </div>
+
+        <div class="listing">
+            <p class="eyebrow">Sold</p>
+            <h2 class="status-sold">{{ sold_count }}</h2>
+        </div>
+
+    </div>
+
+    <div class="section-heading">
+        <h2>Your Items</h2>
+        <a class="button" href="{{ url_for('create_listing') }}">
+            + Sell an Item
+        </a>
+    </div>
+
+    <div class="nav-links" style="margin-bottom: 20px;">
+        <a href="{{ url_for('my_listings', status='All') }}">All</a>
+        <a href="{{ url_for('my_listings', status='Available') }}">Available</a>
+        <a href="{{ url_for('my_listings', status='Sold') }}">Sold</a>
+    </div>
+
+    {% if listings %}
+
+        <div class="listing-grid">
+
+            {% for listing in listings %}
+
+                <div class="listing">
+
+                    <h3>{{ listing.title }}</h3>
+
+                    <strong class="listing-price">
+                        ${{ "%.2f"|format(listing.price) }}
+                    </strong>
+
+                    <p>{{ listing.description }}</p>
+
+                    <p>
+                        Status:
+                        {% if listing.status == "Sold" %}
+                            <strong class="status-sold">Sold</strong>
+                        {% else %}
+                            <strong class="status-available">Available</strong>
+                        {% endif %}
+                    </p>
+
+                    <form method="GET"
+                          action="{{ url_for('edit_listing', listing_id=listing.id) }}">
+                        <button type="submit">Edit Listing</button>
+                    </form>
+
+                    {% if listing.status == "Available" %}
+                        <form method="POST"
+                              action="{{ url_for('mark_sold', listing_id=listing.id) }}">
+                            <button type="submit">Mark as Sold</button>
+                        </form>
+                    {% endif %}
+
+                    <form method="POST"
+                          action="{{ url_for('delete_listing', listing_id=listing.id) }}"
+                          onsubmit="return confirm('Are you sure you want to permanently delete this listing?');">
+                        <button type="submit">Delete Listing</button>
+                    </form>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        {% if status_filter == "All" %}
+            <p>You haven't posted any listings yet.</p>
+        {% else %}
+            <p>You don't have any {{ status_filter|lower }} listings.</p>
+        {% endif %}
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

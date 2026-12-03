@@ -1,6 +1,7 @@
 
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(override=True)
+
 
 from datetime import datetime, timezone
 import math
@@ -27,7 +28,18 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
+with app.app_context():
+    with db.engine.connect() as connection:
+        columns = [
+            row[1] for row in
+            connection.exec_driver_sql("PRAGMA table_info(listing)")
+        ]
 
+        if "category" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE listing ADD COLUMN category VARCHAR(50) NOT NULL DEFAULT 'Other'"
+            )
+            connection.commit()
 
 def enable_sqlite_foreign_keys(connection, _):
     if isinstance(connection, sqlite3.Connection):
@@ -52,6 +64,11 @@ class User(db.Model):
 class Listing(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
+    category = db.Column(
+    db.String(50),
+    nullable=False,
+    default="Other"
+)
     description = db.Column(db.Text, nullable=False)
     price = db.Column(db.Float, nullable=False)
 
@@ -312,16 +329,38 @@ def verify_reset_token(token, max_age=1800):
         return None
 
 
+
 @app.route("/")
 def index():
-    q = request.args.get("q", "")
-    listings = Listing.query.order_by(Listing.id.desc())
+    q = request.args.get("q", "").strip()
+    category = request.args.get("category", "All")
+
+    categories = [
+        "Textbooks",
+        "Electronics",
+        "Furniture",
+        "Clothing",
+        "Sports & Recreation",
+        "School Supplies",
+        "Other"
+    ]
+
+    if category not in categories and category != "All":
+        category = "All"
+
+    listings = Listing.query.filter_by(
+        status="Available"
+    ).order_by(Listing.id.desc())
 
     if q:
         listings = listings.filter(Listing.title.contains(q))
 
+    if category != "All":
+        listings = listings.filter_by(category=category)
+
     user = current_user()
     saved_listing_ids = set()
+
     if user:
         saved_listing_ids = set(db.session.scalars(
             db.select(SavedListing.listing_id).filter_by(user_id=user.id)
@@ -331,11 +370,68 @@ def index():
         "index.html",
         listings=listings.all(),
         q=q,
+        category=category,
+        categories=categories,
         user=user,
         saved_listing_ids=saved_listing_ids,
         csrf_token=saved_listings_token() if user else None
     )
 
+@app.get("/my-listings")
+def my_listings():
+    user = current_user()
+
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    status_filter = request.args.get("status", "All")
+
+    if status_filter not in ("All", "Available", "Sold"):
+        status_filter = "All"
+
+    query = db.select(Listing).where(
+        Listing.user_id == user.id
+    )
+
+    total_count = db.session.scalar(
+        db.select(db.func.count(Listing.id)).where(
+            Listing.user_id == user.id
+        )
+    ) or 0
+
+    available_count = db.session.scalar(
+        db.select(db.func.count(Listing.id)).where(
+            Listing.user_id == user.id,
+            Listing.status == "Available"
+        )
+    ) or 0
+
+    sold_count = db.session.scalar(
+        db.select(db.func.count(Listing.id)).where(
+            Listing.user_id == user.id,
+            Listing.status == "Sold"
+        )
+    ) or 0
+
+    if status_filter != "All":
+        query = query.where(
+            Listing.status == status_filter
+        )
+
+    listings = db.session.scalars(
+        query.order_by(Listing.id.desc())
+    ).all()
+
+    return render_template(
+        "my_listings.html",
+        listings=listings,
+        status_filter=status_filter,
+        total_count=total_count,
+        available_count=available_count,
+        sold_count=sold_count,
+        user=user
+    )
 
 @app.get("/saved-listings")
 def saved_listings():
@@ -651,6 +747,7 @@ def parse_listing_price(price):
     return price_value
 
 
+
 @app.route("/create", methods=["GET", "POST"])
 def create_listing():
     if "user_id" not in session:
@@ -658,13 +755,29 @@ def create_listing():
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
+        category = request.form.get("category", "").strip()
         description = request.form.get("description", "").strip()
         price = request.form.get("price", "").strip()
 
-        if not title or not description or not price:
+        allowed_categories = [
+            "Textbooks",
+            "Electronics",
+            "Furniture",
+            "Clothing",
+            "Sports & Recreation",
+            "School Supplies",
+            "Other"
+        ]
+
+        if (
+            not title
+            or not description
+            or not price
+            or category not in allowed_categories
+        ):
             return render_template(
                 "create_listing.html",
-                error="All fields are required."
+                error="Please complete all fields and select a valid category."
             )
 
         try:
@@ -687,6 +800,7 @@ def create_listing():
 
         listing = Listing(
             title=title,
+            category=category,
             description=description,
             price=price_value,
             user_id=session["user_id"]
@@ -717,6 +831,7 @@ def mark_sold(listing_id):
     return redirect(url_for("index"))
 
 
+
 @app.route("/edit/<int:listing_id>", methods=["GET", "POST"])
 def edit_listing(listing_id):
     if "user_id" not in session:
@@ -729,14 +844,30 @@ def edit_listing(listing_id):
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
+        category = request.form.get("category", "").strip()
         description = request.form.get("description", "").strip()
         price = request.form.get("price", "").strip()
 
-        if not title or not description or not price:
+        allowed_categories = [
+            "Textbooks",
+            "Electronics",
+            "Furniture",
+            "Clothing",
+            "Sports & Recreation",
+            "School Supplies",
+            "Other"
+        ]
+
+        if (
+            not title
+            or not description
+            or not price
+            or category not in allowed_categories
+        ):
             return render_template(
                 "edit_listing.html",
                 listing=listing,
-                error="All fields are required."
+                error="Please complete all fields and select a valid category."
             )
 
         try:
@@ -760,6 +891,7 @@ def edit_listing(listing_id):
             )
 
         listing.title = title
+        listing.category = category
         listing.description = description
         listing.price = price_value
 

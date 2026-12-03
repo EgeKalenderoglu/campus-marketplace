@@ -27,6 +27,17 @@
             <input type="text" id="title" name="title"
                    value="{{ listing.title }}" required>
 
+            <label for="category">Category</label>
+            <select id="category" name="category" required>
+                <option value="Textbooks" {% if listing.category == "Textbooks" %}selected{% endif %}>Textbooks</option>
+                <option value="Electronics" {% if listing.category == "Electronics" %}selected{% endif %}>Electronics</option>
+                <option value="Furniture" {% if listing.category == "Furniture" %}selected{% endif %}>Furniture</option>
+                <option value="Clothing" {% if listing.category == "Clothing" %}selected{% endif %}>Clothing</option>
+                <option value="Sports & Recreation" {% if listing.category == "Sports & Recreation" %}selected{% endif %}>Sports & Recreation</option>
+                <option value="School Supplies" {% if listing.category == "School Supplies" %}selected{% endif %}>School Supplies</option>
+                <option value="Other" {% if listing.category == "Other" %}selected{% endif %}>Other</option>
+            </select>
+
             <label for="description">Description</label>
             <textarea id="description" name="description"
                       required>{{ listing.description }}</textarea>

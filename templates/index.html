@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block content %}
@@ -18,26 +19,51 @@
         <form method="GET" class="search-form">
             <input type="text" name="q" value="{{ q }}"
                    placeholder="Search for textbooks, electronics, furniture...">
+
+            {% if category != "All" %}
+                <input type="hidden" name="category" value="{{ category }}">
+            {% endif %}
+
             <button type="submit">Search</button>
+
             {% if q %}
-                <a href="{{ url_for('index') }}">Reset search</a>
+                <a href="{{ url_for('index', category=category if category != 'All' else None) }}">
+                    Reset search
+                </a>
             {% endif %}
         </form>
     </section>
 
+    <section class="category-section">
+        <h3>Browse Categories</h3>
+
+        <div class="category-filters">
+            <a href="{{ url_for('index', q=q or None) }}"
+               class="category-link {% if category == 'All' %}active{% endif %}">
+                All Categories
+            </a>
+
+            {% for cat in categories %}
+                <a href="{{ url_for('index', category=cat, q=q or None) }}"
+                   class="category-link {% if category == cat %}active{% endif %}">
+                    {{ cat }}
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
     <div class="section-heading">
         <h2>Available Listings</h2>
+
         <a class="button" href="{{ url_for('create_listing') }}">
             + Sell an Item
         </a>
     </div>
 
     {% if listings %}
-
         <div class="listing-grid">
 
             {% for listing in listings %}
-
                 <div class="listing">
 
                     <h3>
@@ -46,6 +72,8 @@
                         </a>
                     </h3>
 
+                    <p class="listing-category">{{ listing.category }}</p>
+
                     <strong class="listing-price">
                         ${{ "%.2f"|format(listing.price) }}
                     </strong>
@@ -53,12 +81,7 @@
                     <p>{{ listing.description }}</p>
 
                     <p>
-                        Status:
-                        {% if listing.status == "Sold" %}
-                            <strong class="status-sold">Sold</strong>
-                        {% else %}
-                            <strong class="status-available">Available</strong>
-                        {% endif %}
+                        Status: <strong class="status-available">Available</strong>
                     </p>
 
                     {% if user %}
@@ -74,12 +97,10 @@
                             <button type="submit">Edit Listing</button>
                         </form>
 
-                        {% if listing.status == "Available" %}
-                            <form method="POST"
-                                  action="{{ url_for('mark_sold', listing_id=listing.id) }}">
-                                <button type="submit">Mark as Sold</button>
-                            </form>
-                        {% endif %}
+                        <form method="POST"
+                              action="{{ url_for('mark_sold', listing_id=listing.id) }}">
+                            <button type="submit">Mark as Sold</button>
+                        </form>
 
                         <form method="POST"
                               action="{{ url_for('delete_listing', listing_id=listing.id) }}"
@@ -90,19 +111,12 @@
                     {% endif %}
 
                 </div>
-
             {% endfor %}
 
         </div>
 
     {% else %}
-
-        {% if q %}
-            <p>No listings found.</p>
-        {% else %}
-            <p>No listings have been posted yet.</p>
-        {% endif %}
-
+        <p>No listings found for this search or category.</p>
     {% endif %}
 
 </div>

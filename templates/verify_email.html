@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Email Verification - Campus Marketplace{% endblock %}
+
+{% block content %}
+
+<div class="auth-container">
+    <div class="auth-card">
+        <p class="eyebrow">CAMPUS MARKETPLACE</p>
+
+        <h1>Verify your email.</h1>
+        <p class="auth-subtitle">
+            Enter the 6-digit code sent to <strong>{{ email }}</strong>.
+            Check Junk or Spam if you do not see it.
+        </p>
+
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+            <p class="{{ 'error' if category == 'danger' else 'auth-message' }}" role="alert">
+                {{ message }}
+            </p>
+        {% endfor %}
+
+        <form method="POST" action="{{ url_for('verify_email') }}">
+            <label for="code">Verification Code</label>
+            <input
+                class="verification-code"
+                id="code"
+                type="text"
+                name="code"
+                maxlength="6"
+                pattern="\d{6}"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                placeholder="000000"
+                required
+            >
+            <button type="submit">Verify Email</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('resend_code') }}" class="resend-form">
+            <button type="submit" class="secondary-button">Resend Code</button>
+        </form>
+
+        <a class="back-link" href="{{ url_for('login') }}">
+            &larr; Back to Login
+        </a>
+    </div>
+</div>
+
+{% endblock %}

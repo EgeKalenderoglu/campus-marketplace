@@ -782,3 +782,33 @@ main > .container {
         font-size: 30px;
     }
 }
+
+/* Verification page */
+.verification-code {
+    text-align: center;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 10px;
+}
+
+.auth-message {
+    color: #1d4ed8;
+    background: #eff6ff;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+.resend-form {
+    margin-top: 4px;
+}
+
+.secondary-button {
+    background: white;
+    color: #2563eb;
+    border: 1px solid #2563eb;
+}
+
+.secondary-button:hover {
+    background: #eff6ff;
+    color: #1d4ed8;
+}

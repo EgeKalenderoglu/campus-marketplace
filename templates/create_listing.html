@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Create Listing - Campus Marketplace{% endblock %}
@@ -30,6 +31,18 @@
             <input type="text" id="title" name="title"
                    placeholder="Example: Calculus Textbook"
                    required>
+
+            <label for="category">Category</label>
+            <select id="category" name="category" required>
+                <option value="" disabled selected>Select a category</option>
+                <option value="Textbooks">Textbooks</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Furniture">Furniture</option>
+                <option value="Clothing">Clothing</option>
+                <option value="Sports & Recreation">Sports & Recreation</option>
+                <option value="School Supplies">School Supplies</option>
+                <option value="Other">Other</option>
+            </select>
 
             <label for="description">Description</label>
             <textarea id="description" name="description"

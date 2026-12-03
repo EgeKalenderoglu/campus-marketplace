@@ -88,3 +88,46 @@ def test_client_creation_failure_is_handled(monkeypatch):
     assert result["allowed"] is False
     assert result["error"] is True
     assert "unavailable" in result["reason"].lower()
+
+
+def test_safe_chat_message_is_allowed():
+    result = moderation.moderate_message(
+        "Are you available to meet tomorrow?",
+        client=FakeClient(flagged=False),
+    )
+
+    assert result["allowed"] is True
+    assert result["flagged"] is False
+
+
+def test_flagged_chat_message_is_rejected():
+    result = moderation.moderate_message(
+        "Flagged chat test",
+        client=FakeClient(flagged=True),
+    )
+
+    assert result["allowed"] is False
+    assert result["flagged"] is True
+    assert "chat message" in result["reason"].lower()
+
+
+def test_safe_community_post_is_allowed():
+    result = moderation.moderate_post(
+        "Study group",
+        "Looking for students to join a study group.",
+        client=FakeClient(flagged=False),
+    )
+
+    assert result["allowed"] is True
+
+
+def test_flagged_community_post_is_rejected():
+    result = moderation.moderate_post(
+        "Flagged post",
+        "Content that should be flagged.",
+        client=FakeClient(flagged=True),
+    )
+
+    assert result["allowed"] is False
+    assert result["flagged"] is True
+    assert "community post" in result["reason"].lower()

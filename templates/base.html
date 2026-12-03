@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Campus Marketplace{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='assets/default_school.png') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -14,23 +15,12 @@
                 Campus Marketplace
             </a>
 
-            <!-- Display flashed error/success messages -->
-            {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                <div class="alert alert-{{ category }}" role="alert">
-                    {{ message }}
-                </div>
-                {% endfor %}
-            {% endif %}
-            {% endwith %}
-
             <!-- Join button (only shown if they haven't joined yet) -->
             {% if user and not user_community %}
             <form action="{{ url_for('communities.join_my_community') }}" method="POST">
                 <input type="hidden" name="csrf_token" value="{{ form_token() }}">
                 <button type="submit" class="btn btn-primary">
-                Join your community!!
+                Join your community
                 </button>
             </form>
             {% elif user_community %}
@@ -62,6 +52,15 @@
     </nav>
 
     <main>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
         {% block content %}{% endblock %}
     </main>
 

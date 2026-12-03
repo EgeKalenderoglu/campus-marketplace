@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import hmac
 import math
 import re
@@ -12,6 +13,7 @@ from flask import Flask, Blueprint, render_template, flash, request, redirect, u
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.serving import WSGIRequestHandler
 from itsdangerous import URLSafeTimedSerializer, BadSignature
@@ -245,6 +247,60 @@ class Message(db.Model):
     sender = db.relationship("User")
 
 
+CAMPUS_TIMEZONE = ZoneInfo("America/New_York")
+MEETUP_LOCATIONS = (
+    "University Union main entrance",
+    "Albert S. Cook Library main entrance",
+    "Center for the Arts main entrance",
+)
+
+
+class Meetup(db.Model):
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+    id = db.Column(db.Integer, primary_key=True)
+    conversation_id = db.Column(
+        db.Integer, db.ForeignKey("conversation.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    proposed_by = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False
+    )
+    location = db.Column(db.String(100), nullable=False)
+    scheduled_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+
+    @property
+    def campus_time(self):
+        return to_utc(self.scheduled_at).astimezone(CAMPUS_TIMEZONE)
+
+    @property
+    def active(self):
+        return self.status in ("pending", "accepted") and to_utc(
+            self.scheduled_at
+        ) > datetime.now(timezone.utc)
+
+
+class Exchange(db.Model):
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+    id = db.Column(db.Integer, primary_key=True)
+    conversation_id = db.Column(
+        db.Integer, db.ForeignKey("conversation.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # A deleted offered listing leaves the offer history and its type intact.
+    offered_listing_id = db.Column(
+        db.Integer, db.ForeignKey("listing.id", ondelete="SET NULL"), index=True
+    )
+    offered_listing = db.relationship("Listing")
+    status = db.Column(db.String(20), nullable=False)
+    buyer_confirmed = db.Column(db.Boolean, nullable=False, default=False)
+    seller_confirmed = db.Column(db.Boolean, nullable=False, default=False)
+
+    @property
+    def completed(self):
+        return self.buyer_confirmed and self.seller_confirmed
+
+
 class Post(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     community_id = db.Column(
@@ -314,7 +370,7 @@ def require_csrf(key="form_token"):
         abort(403)
 
 
-def render_conversation(listing, recipient, messages=(), content="", error=None):
+def render_conversation(listing, recipient, messages=(), content="", error=None, **details):
     page = render_template(
         "conversation.html",
         listing=listing,
@@ -324,6 +380,7 @@ def render_conversation(listing, recipient, messages=(), content="", error=None)
         error=error,
         csrf_token=session_token("messaging_token"),
         max_message_length=MAX_MESSAGE_LENGTH,
+        **details,
     )
     return page, 400 if error else 200
 
@@ -414,8 +471,21 @@ def show_conversation(conversation, user_id, content="", error=None):
         .options(db.joinedload(Message.sender))
         .order_by(Message.id)
     ).all()
+    meetup = latest_activity(Meetup, conversation.id)
+    exchange = latest_activity(Exchange, conversation.id)
+    available = listing_available(conversation.listing, conversation.seller_id)
+    trade_available = trade_is_available(exchange, conversation.buyer_id)
+    is_buyer = user_id == conversation.buyer_id
+    offered_listings = []
+    if available and is_buyer and can_offer_trade(exchange, trade_available):
+        offered_listings = db.session.scalars(
+            db.select(Listing).filter_by(user_id=user_id, status="Available").order_by(Listing.title)
+        ).all()
     return render_conversation(
-        conversation.listing, conversation.other_participant(user_id), messages, content, error
+        conversation.listing, conversation.other_participant(user_id), messages, content, error,
+        conversation=conversation, meetup=meetup, meetup_locations=MEETUP_LOCATIONS,
+        exchange=exchange, available=available, trade_available=trade_available,
+        offered_listings=offered_listings, is_buyer=is_buyer,
     )
 
 
@@ -455,6 +525,173 @@ def view_conversation(conversation_id):
             return show_conversation(conversation, user.id, content, error)
         return send_message(conversation, user.id, content)
     return show_conversation(conversation, user.id)
+
+
+def lock_exchange_writes():
+    """Serialize marketplace writes that can change exchange eligibility."""
+    connection = db.session.connection()
+    if connection.dialect.name == "sqlite":
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    elif connection.dialect.name == "postgresql":
+        connection.exec_driver_sql("LOCK TABLE listing IN SHARE ROW EXCLUSIVE MODE")
+
+
+def latest_activity(model, conversation_id):
+    return db.session.scalar(
+        db.select(model).filter_by(conversation_id=conversation_id).order_by(model.id.desc()).limit(1)
+    )
+
+
+def listing_available(listing, owner_id):
+    return listing is not None and listing.user_id == owner_id and listing.status == "Available"
+
+
+def trade_is_available(exchange, buyer_id):
+    return bool(
+        exchange and exchange.status in ("pending", "accepted")
+        and listing_available(exchange.offered_listing, buyer_id)
+    )
+
+
+def can_offer_trade(exchange, trade_available):
+    return exchange is None or (
+        exchange.status != "sale" and not exchange.completed and not trade_available
+    )
+
+
+def meetup_time():
+    submitted = request.form.get("scheduled_at", "")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}", submitted):
+        abort(400, "Enter a campus date and time.")
+    try:
+        local = datetime.fromisoformat(submitted)
+        campus = local.replace(tzinfo=CAMPUS_TIMEZONE)
+        if campus.utcoffset() != campus.replace(fold=1).utcoffset():
+            abort(400, "Choose a time outside the daylight saving transition.")
+        scheduled = campus.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        abort(400, "Enter a valid campus date and time.")
+    if scheduled <= datetime.now(timezone.utc):
+        abort(400, "Choose a future meetup time.")
+    return scheduled
+
+
+def update_meetup(conversation, user_id, action):
+    meetup = latest_activity(Meetup, conversation.id)
+    if action == "propose":
+        if not listing_available(conversation.listing, conversation.seller_id):
+            abort(409, "This listing is no longer available.")
+        if meetup and meetup.active:
+            abort(409, "Resolve the current meetup before proposing another.")
+        location = request.form.get("location")
+        if location not in MEETUP_LOCATIONS:
+            abort(400, "Choose a designated campus meetup location.")
+        db.session.add(Meetup(
+            conversation_id=conversation.id, proposed_by=user_id,
+            location=location, scheduled_at=meetup_time(),
+        ))
+        return
+
+    if not meetup or request.form.get("meetup_id", type=int) != meetup.id or not meetup.active:
+        abort(409, "This meetup is no longer active.")
+    if action == "cancel":
+        meetup.status = "cancelled"
+        return
+    if user_id == meetup.proposed_by:
+        abort(403)
+    if meetup.status != "pending":
+        abort(409, "This meetup already has a response.")
+    if action == "accept" and not listing_available(conversation.listing, conversation.seller_id):
+        abort(409, "This listing is no longer available.")
+    meetup.status = "accepted" if action == "accept" else "declined"
+
+
+def update_exchange(conversation, user_id, action):
+    listing = conversation.listing
+    if not listing_available(listing, conversation.seller_id):
+        abort(409, "This listing is no longer available.")
+
+    exchange = latest_activity(Exchange, conversation.id)
+    is_buyer = user_id == conversation.buyer_id
+    trade_available = trade_is_available(exchange, conversation.buyer_id)
+    if action == "offer":
+        if not is_buyer:
+            abort(403)
+        if not can_offer_trade(exchange, trade_available):
+            abort(409, "An exchange is already in progress.")
+        offered_id = request.form.get("listing_id", type=int)
+        if offered_id is None or not 0 < offered_id <= 2**63 - 1:
+            abort(400, "Choose a listing to offer.")
+        offered = db.get_or_404(Listing, offered_id)
+        if offered.user_id != user_id:
+            abort(403)
+        if not listing_available(offered, user_id):
+            abort(409, "Your offered listing is no longer available.")
+        db.session.add(Exchange(
+            conversation_id=conversation.id, offered_listing=offered, status="pending"
+        ))
+        return
+
+    if action in ("accept", "decline"):
+        if is_buyer:
+            abort(403)
+        if not trade_available or exchange.status != "pending" or (
+            request.form.get("exchange_id", type=int) != exchange.id
+        ):
+            abort(409, "This trade offer is no longer pending.")
+        exchange.status = "accepted" if action == "accept" else "declined"
+        return
+
+    if action == "confirm-trade":
+        if not trade_available or exchange.status != "accepted" or (
+            request.form.get("exchange_id", type=int) != exchange.id
+        ):
+            abort(409, "This trade offer is no longer available for confirmation.")
+    elif trade_available:
+        abort(409, "This conversation has an active trade offer.")
+    elif exchange is None or exchange.status != "sale":
+        exchange = Exchange(conversation_id=conversation.id, status="sale")
+        db.session.add(exchange)
+
+    confirmation = "buyer_confirmed" if is_buyer else "seller_confirmed"
+    if getattr(exchange, confirmation):
+        abort(409, "You already confirmed this exchange.")
+    setattr(exchange, confirmation, True)
+    if exchange.completed:
+        listing.status = "Sold"
+        if action == "confirm-trade":
+            exchange.offered_listing.status = "Sold"
+
+
+@app.post("/inbox/<int:conversation_id>/<family>/<action>")
+def conversation_action(conversation_id, family, action):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    try:
+        lock_exchange_writes()
+        user = current_user()
+        if not user:
+            db.session.rollback()
+            return redirect(url_for("login"))
+        require_csrf("messaging_token")
+        if conversation_id > 2**63 - 1:
+            abort(404)
+        conversation = db.first_or_404(db.select(Conversation).where(
+            Conversation.id == conversation_id,
+            (Conversation.buyer_id == user.id) | (Conversation.seller_id == user.id),
+        ))
+
+        if family == "meetup" and action in ("propose", "accept", "decline", "cancel"):
+            update_meetup(conversation, user.id, action)
+        elif family == "exchange" and action in ("offer", "accept", "decline", "confirm-sale", "confirm-trade"):
+            update_exchange(conversation, user.id, action)
+        else:
+            abort(404)
+        db.session.commit()
+    except HTTPException:
+        db.session.rollback()
+        raise
+    return redirect(url_for("view_conversation", conversation_id=conversation_id), code=303)
 
 
 # Password reset token helper

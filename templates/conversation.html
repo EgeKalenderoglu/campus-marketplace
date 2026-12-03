@@ -31,6 +31,10 @@
 
         </div>
 
+        {% if conversation %}
+            {% include "_conversation_exchange.html" %}
+        {% endif %}
+
         <div class="chat-messages">
 
             {% for message in messages %}

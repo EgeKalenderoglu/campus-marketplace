@@ -48,3 +48,41 @@ def test_upgrade_preserves_existing_accounts_and_listings(tmp_path, has_category
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar() == "ok"
 
     engine.dispose()
+
+
+def test_upgrade_adds_activity_tables_to_existing_messaging_database(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'messaging.db'}")
+    event.listen(engine, "connect", enable_sqlite_foreign_keys)
+    metadata = db.metadata
+    metadata.create_all(engine, tables=[
+        table for table in metadata.sorted_tables if table.name not in ("meetup", "exchange")
+    ])
+    with engine.begin() as connection:
+        connection.execute(metadata.tables["user"].insert(), [
+            {"id": 1, "username": "buyer", "email": "buyer@example.edu", "password_hash": "hash"},
+            {"id": 2, "username": "seller", "email": "seller@example.edu", "password_hash": "hash"},
+        ])
+        connection.execute(
+            metadata.tables["listing"].insert().values(
+                id=1, title="Book", description="Used book", price=10, user_id=2
+            )
+        )
+        connection.execute(
+            metadata.tables["conversation"].insert().values(id=1, listing_id=1, buyer_id=1, seller_id=2)
+        )
+        connection.execute(
+            metadata.tables["message"].insert().values(
+                id=1, conversation_id=1, sender_id=1, content="Is this available?"
+            )
+        )
+
+    for _ in range(2):
+        migrate_database(engine, metadata)
+
+    with engine.connect() as connection:
+        assert {"meetup", "exchange"} <= set(inspect(connection).get_table_names())
+        assert connection.execute(text("SELECT listing_id, buyer_id, seller_id FROM conversation")).one() == (1, 1, 2)
+        assert connection.execute(text("SELECT content FROM message")).scalar_one() == "Is this available?"
+        assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+    engine.dispose()

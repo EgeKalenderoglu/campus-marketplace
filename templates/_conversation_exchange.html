@@ -1,0 +1,98 @@
+{% macro action_form(family, action, label, record=None) %}
+    <form method="post" action="{{ url_for('conversation_action', conversation_id=conversation.id, family=family, action=action) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if record %}
+            <input type="hidden" name="{{ family }}_id" value="{{ record.id }}">
+        {% endif %}
+        <button type="submit">{{ label }}</button>
+    </form>
+{% endmacro %}
+
+<div class="conversation-tools">
+    <details{% if meetup and meetup.active %} open{% endif %}>
+        <summary>Campus meetup</summary>
+        {% if meetup %}
+            <p>
+                {{ meetup.location }} ·
+                <time datetime="{{ meetup.campus_time.isoformat() }}">
+                    {{ meetup.campus_time.strftime('%b %d, %Y at %I:%M %p %Z') }}
+                </time>
+                · {{ 'Expired' if not meetup.active and meetup.status == 'pending' else meetup.status|capitalize }}
+            </p>
+        {% endif %}
+        {% if meetup and meetup.active %}
+            <div class="conversation-actions">
+                {% if meetup.status == 'pending' and meetup.proposed_by != user.id %}
+                    {% if available %}
+                        {{ action_form('meetup', 'accept', 'Accept meetup', meetup) }}
+                    {% endif %}
+                    {{ action_form('meetup', 'decline', 'Decline meetup', meetup) }}
+                {% endif %}
+                {{ action_form('meetup', 'cancel', 'Cancel meetup', meetup) }}
+            </div>
+        {% elif available %}
+            <form class="conversation-fields" method="post" action="{{ url_for('conversation_action', conversation_id=conversation.id, family='meetup', action='propose') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="meetup-location">Campus location</label>
+                <select id="meetup-location" name="location" required>
+                    <option value="">Select a location</option>
+                    {% for location in meetup_locations %}
+                        <option value="{{ location }}">{{ location }}</option>
+                    {% endfor %}
+                </select>
+                <label for="meetup-time">Date and time (Eastern)</label>
+                <input id="meetup-time" type="datetime-local" name="scheduled_at" required>
+                <button type="submit">Propose meetup</button>
+            </form>
+        {% endif %}
+    </details>
+
+    <details{% if exchange %} open{% endif %}>
+        <summary>Exchange and trade</summary>
+        {% if exchange and exchange.status != 'sale' %}
+            <p>
+                Trade offer{% if exchange.offered_listing %} for {{ exchange.offered_listing.title }}{% endif %}
+                · {{ 'Completed' if exchange.completed else 'Unavailable' if not trade_available and exchange.status != 'declined' else exchange.status|capitalize }}
+            </p>
+        {% endif %}
+        {% if exchange and (exchange.status == 'sale' or exchange.status == 'accepted') %}
+            <p>Buyer {{ 'confirmed' if exchange.buyer_confirmed else 'has not confirmed' }} · Seller {{ 'confirmed' if exchange.seller_confirmed else 'has not confirmed' }}</p>
+        {% endif %}
+        {% if exchange and exchange.completed %}
+            <p>Exchange completed.</p>
+        {% elif not available %}
+            <p>This listing is no longer available.</p>
+        {% elif trade_available and exchange.status == 'pending' %}
+            {% if is_buyer %}
+                <p>Waiting for the seller to respond.</p>
+            {% else %}
+                <div class="conversation-actions">
+                    {{ action_form('exchange', 'accept', 'Accept trade', exchange) }}
+                    {{ action_form('exchange', 'decline', 'Decline trade', exchange) }}
+                </div>
+            {% endif %}
+        {% else %}
+            {% if not exchange or not (exchange.buyer_confirmed if is_buyer else exchange.seller_confirmed) or (exchange.status != 'sale' and not trade_available) %}
+                <p>Confirm after you receive the item. Both participants must confirm.</p>
+                {% if trade_available %}
+                    {{ action_form('exchange', 'confirm-trade', 'Confirm completed trade', exchange) }}
+                {% else %}
+                    {{ action_form('exchange', 'confirm-sale', 'Confirm completed sale') }}
+                {% endif %}
+            {% endif %}
+            {% if offered_listings %}
+                <form class="conversation-fields" method="post" action="{{ url_for('conversation_action', conversation_id=conversation.id, family='exchange', action='offer') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="trade-listing">Your listing to offer in trade</label>
+                    <select id="trade-listing" name="listing_id" required>
+                        <option value="">Select a listing</option>
+                        {% for option in offered_listings %}
+                            <option value="{{ option.id }}">{{ option.title }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit">Offer trade</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </details>
+</div>

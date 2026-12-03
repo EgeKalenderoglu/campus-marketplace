@@ -13,13 +13,14 @@ def send_verification_email(recipient_email: str, code: str) -> None:
     )
 
 
-def send_password_reset_email(recipient_email: str, reset_link: str) -> None:
+def send_password_reset_email(recipient_email: str, code: str) -> None:
     send_email(
         recipient_email,
-        "Reset your Campus Marketplace password",
-        f"Reset your password using this link:\n{reset_link}\n\n"
-        "This link expires in 30 minutes.\n"
-        "If you did not request this, you can safely ignore this email.",
+        f"{code} is your Campus Marketplace login code",
+        f"Your one-time login code is: {code}\n\n"
+        "Enter this code in the Password field on the login page.\n"
+        "This code expires in 15 minutes and can only be used once.\n"
+        "If you did not request this, you can safely ignore the email.",
     )
 
 

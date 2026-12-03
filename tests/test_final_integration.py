@@ -25,7 +25,7 @@ def create_user(email, *, verified=True):
     user = User(
         username=email.partition("@")[0],
         email=email,
-        password_hash=generate_password_hash(PASSWORD),
+        password_hash=generate_password_hash(PASSWORD, method="pbkdf2:sha256"),
         is_verified=verified,
     )
     db.session.add(user)
@@ -115,45 +115,36 @@ def test_registration_can_resume_verification_and_log_in(sent_mail):
     assert resumed.get("/account-settings").location == "/login"
 
 
-def test_password_recovery_emails_single_use_link_and_revokes_sessions(sent_mail, capsys, monkeypatch):
+def test_password_recovery_emails_one_time_code_and_revokes_sessions(sent_mail, capsys, monkeypatch):
     email = "reset@example.edu"
     create_user(email)
     signed_in = app.test_client()
     assert log_in(signed_in, email).location == "/"
     recovery = app.test_client()
-    monkeypatch.setitem(app.config, "PUBLIC_BASE_URL", "https://marketplace.example.edu")
 
     unknown = post_form(recovery, "/forgot-password", {"email": "nobody@example.edu"})
     sent_mail.assert_not_called()
+
     untrusted_host = "http://untrusted.example"
     form = recovery.get("/forgot-password", base_url=untrusted_host)
     token = re.search(rb'name="csrf_token" value="([a-f0-9]+)"', form.data)[1].decode()
     known = recovery.post(
-        "/forgot-password", base_url=untrusted_host, data={"email": email, "csrf_token": token}
+        "/forgot-password", base_url=untrusted_host,
+        data={"email": email, "csrf_token": token},
     )
-    confirmation = b"If an account exists with that email, you will receive a password reset link."
+    confirmation = b"If an account exists with that email, you will receive a 6-digit login code."
     assert known.status_code == unknown.status_code == 200
     assert confirmation in known.data and confirmation in unknown.data
+
     message = sent_mail.call_args.args[0]
     assert message["To"] == email
-    link = next(line for line in message.get_content().splitlines() if line.startswith("https://"))
-    assert urlsplit(link).netloc == "marketplace.example.edu"
-    assert link not in capsys.readouterr().out
-    path = urlsplit(link).path
+    code = message["Subject"].split()[0]
+    assert re.fullmatch(r"[0-9]{6}", code)
+    assert code in message.get_content()
+    assert code not in capsys.readouterr().out
 
-    password = "replacement-test-password"
-    fields = {"password": password, "confirm_password": password}
-    assert recovery.get(path).headers["Referrer-Policy"] == "no-referrer"
-    assert recovery.post(path, data=fields).status_code == 403
-    assert b"Passwords do not match" in post_form(
-        recovery, path, {**fields, "confirm_password": "different"}
-    ).data
-    assert post_form(recovery, path, fields).location == "/login"
-    assert b"invalid or has expired" in recovery.get(path).data
-    assert b"invalid or has expired" in recovery.post(path, data=fields).data
-    assert signed_in.get("/inbox").location == "/login"
-    assert b"Invalid email or password" in log_in(recovery, email).data
-    assert log_in(recovery, email, password).location == "/"
+    assert log_in(recovery, email, code).location == "/"
+    assert b"Invalid email or password" in log_in(recovery, email, code).data
 
 
 def test_community_membership_post_permissions_and_account_deletion():

@@ -26,6 +26,7 @@
         {% endif %}
 
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
 
             <label for="title">Item Title</label>
             <input type="text" id="title" name="title"
@@ -34,14 +35,11 @@
 
             <label for="category">Category</label>
             <select id="category" name="category" required>
-                <option value="" disabled selected>Select a category</option>
-                <option value="Textbooks">Textbooks</option>
-                <option value="Electronics">Electronics</option>
-                <option value="Furniture">Furniture</option>
-                <option value="Clothing">Clothing</option>
-                <option value="Sports & Recreation">Sports & Recreation</option>
-                <option value="School Supplies">School Supplies</option>
-                <option value="Other">Other</option>
+                {% set selected_category = request.form.get("category", "") %}
+                <option value="" disabled {% if not selected_category %}selected{% endif %}>Select a category</option>
+                {% for option in listing_categories %}
+                    <option value="{{ option }}" {% if selected_category == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
             </select>
 
             <label for="description">Description</label>

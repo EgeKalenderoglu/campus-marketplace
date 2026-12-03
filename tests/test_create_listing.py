@@ -1,5 +1,6 @@
 import app as app_module
 from app import app, db, Listing
+from conftest import post_form
 
 
 def test_create_listing_requires_login():
@@ -11,13 +12,8 @@ def test_create_listing_requires_login():
     assert "/login" in response.headers["Location"]
 
 
-def test_create_listing_page_loads_when_logged_in():
-    client = app.test_client()
-
-    with client.session_transaction() as session:
-        session["user_id"] = 1
-
-    response = client.get("/create")
+def test_create_listing_page_loads_when_logged_in(simulated_login_client):
+    response = simulated_login_client.get("/create")
 
     assert response.status_code == 200
     assert b"Create Listing" in response.data
@@ -26,7 +22,7 @@ def test_create_listing_page_loads_when_logged_in():
 def test_create_listing_requires_all_fields(simulated_login_client):
     client = simulated_login_client
 
-    response = client.post(
+    response = post_form(client,
         "/create",
         data={
             "title": "",
@@ -42,7 +38,7 @@ def test_create_listing_requires_all_fields(simulated_login_client):
 def test_create_listing_rejects_invalid_price(simulated_login_client):
     client = simulated_login_client
 
-    response = client.post(
+    response = post_form(client,
         "/create",
         data={
             "title": "Calculus Textbook",
@@ -74,7 +70,7 @@ def test_create_listing_saves_valid_listing(monkeypatch, simulated_login_client)
     test_title = "ZZZ Valid Listing Test 98765"
 
     try:
-        response = client.post(
+        response = post_form(client,
             "/create",
             data={
                 "title": test_title,
@@ -117,7 +113,7 @@ def test_flagged_listing_is_not_saved(monkeypatch, simulated_login_client):
         db.create_all()
 
     client = simulated_login_client
-    response = client.post(
+    response = post_form(client,
         "/create",
         data={
             "title": test_title,
@@ -151,7 +147,7 @@ def test_moderation_failure_does_not_publish_listing(monkeypatch, simulated_logi
         db.create_all()
 
     client = simulated_login_client
-    response = client.post(
+    response = post_form(client,
         "/create",
         data={
             "title": test_title,

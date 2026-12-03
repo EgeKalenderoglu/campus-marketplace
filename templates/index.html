@@ -99,12 +99,14 @@
 
                         <form method="POST"
                               action="{{ url_for('mark_sold', listing_id=listing.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
                             <button type="submit">Mark as Sold</button>
                         </form>
 
                         <form method="POST"
                               action="{{ url_for('delete_listing', listing_id=listing.id) }}"
                               onsubmit="return confirm('Are you sure you want to permanently delete this listing?');">
+                            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
                             <button type="submit">Delete Listing</button>
                         </form>
 

@@ -26,6 +26,7 @@
     <section class="community-composer">
         <h2>Create a post</h2>
         <form method="POST" action="{{ url_for('communities.create_community_post', slug=community.slug) }}">
+            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
             <label for="community-post-title">Title</label>
             <input
                 id="community-post-title"
@@ -76,6 +77,7 @@
                         action="{{ url_for('communities.delete_community_post', slug=community.slug, post_id=post.id) }}"
                         onsubmit="return confirm('Delete this post?');"
                     >
+                        <input type="hidden" name="csrf_token" value="{{ form_token() }}">
                         <button type="submit" class="community-delete-button">Delete</button>
                     </form>
                     {% endif %}

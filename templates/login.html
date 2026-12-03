@@ -18,6 +18,7 @@
         {% endif %}
 
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
 
             <label for="email">Student Email</label>
             <input id="email" type="email" name="email"
@@ -49,4 +50,3 @@
 </div>
 
 {% endblock %}
-

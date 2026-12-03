@@ -24,9 +24,8 @@ def moderate_listing(title, description, client=None):
             else "Listing was flagged by AI moderation."
         }
 
-    
-    except Exception as e:
-        print(f"MODERATION ERROR: {type(e).__name__}: {e}")
+    except Exception as error:
+        print(f"Moderation service failed ({type(error).__name__})")
 
         return {
             "allowed": False,

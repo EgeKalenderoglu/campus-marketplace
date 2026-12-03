@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import pytest
 
 from app import Listing, app, db, moderation
+from conftest import post_form
 
 
 @pytest.fixture(params=["create", "edit"])
@@ -42,8 +43,8 @@ def test_listing_form_rejects_invalid_price(listing_form, monkeypatch, price, er
     moderate = Mock(return_value={"allowed": True})
     monkeypatch.setattr(moderation, "moderate_listing", moderate)
 
-    response = client.post(
-        url, data={"title": "Textbook", "description": "Used textbook", "price": price}
+    response = post_form(
+        client, url, data={"title": "Textbook", "description": "Used textbook", "price": price}
     )
 
     assert response.status_code == 200
@@ -65,8 +66,8 @@ def test_listing_form_saves_valid_price(listing_form, monkeypatch, price, saved_
     moderate = Mock(return_value={"allowed": True})
     monkeypatch.setattr(moderation, "moderate_listing", moderate)
 
-    response = client.post(
-        url, data={"title": "Textbook", "description": "Used textbook", "price": price}
+    response = post_form(
+        client, url, data={"title": "Textbook", "description": "Used textbook", "price": price}
     )
 
     assert response.status_code == 302

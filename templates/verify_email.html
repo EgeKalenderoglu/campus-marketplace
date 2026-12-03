@@ -14,13 +14,8 @@
             Check Junk or Spam if you do not see it.
         </p>
 
-        {% for category, message in get_flashed_messages(with_categories=true) %}
-            <p class="{{ 'error' if category == 'danger' else 'auth-message' }}" role="alert">
-                {{ message }}
-            </p>
-        {% endfor %}
-
         <form method="POST" action="{{ url_for('verify_email') }}">
+            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
             <label for="code">Verification Code</label>
             <input
                 class="verification-code"
@@ -38,6 +33,7 @@
         </form>
 
         <form method="POST" action="{{ url_for('resend_code') }}" class="resend-form">
+            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
             <button type="submit" class="secondary-button">Resend Code</button>
         </form>
 

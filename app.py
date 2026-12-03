@@ -36,18 +36,6 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
-with app.app_context():
-    with db.engine.connect() as connection:
-        columns = [
-            row[1] for row in
-            connection.exec_driver_sql("PRAGMA table_info(listing)")
-        ]
-
-        if "category" not in columns:
-            connection.exec_driver_sql(
-                "ALTER TABLE listing ADD COLUMN category VARCHAR(50) NOT NULL DEFAULT 'Other'"
-            )
-            connection.commit()
 
 def enable_sqlite_foreign_keys(connection, _):
     if isinstance(connection, sqlite3.Connection):
@@ -61,6 +49,18 @@ def enable_sqlite_foreign_keys(connection, _):
 with app.app_context():
     event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
 
+with app.app_context():
+    with db.engine.connect() as connection:
+        columns = [
+            row[1] for row in
+            connection.exec_driver_sql("PRAGMA table_info(listing)")
+        ]
+
+        if columns and "category" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE listing ADD COLUMN category VARCHAR(50) NOT NULL DEFAULT 'Other'"
+            )
+            connection.commit()
 
 def to_utc(value):
     """Return a timezone-aware UTC datetime for SQLite-loaded values."""
@@ -873,7 +873,7 @@ def create_listing():
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
-        category = request.form.get("category", "").strip()
+        category = request.form.get("category", "Other").strip()
         description = request.form.get("description", "").strip()
         price = request.form.get("price", "").strip()
 
@@ -895,7 +895,7 @@ def create_listing():
         ):
             return render_template(
                 "create_listing.html",
-                error="Please complete all fields and select a valid category."
+                error="All fields are required. Please select a valid category."
             )
 
         try:
@@ -962,7 +962,7 @@ def edit_listing(listing_id):
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
-        category = request.form.get("category", "").strip()
+        category = request.form.get("category", listing.category).strip()
         description = request.form.get("description", "").strip()
         price = request.form.get("price", "").strip()
 
@@ -985,7 +985,7 @@ def edit_listing(listing_id):
             return render_template(
                 "edit_listing.html",
                 listing=listing,
-                error="Please complete all fields and select a valid category."
+                error="All fields are required. Please select a valid category."
             )
 
         try:

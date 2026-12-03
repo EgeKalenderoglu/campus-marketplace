@@ -1,13 +1,12 @@
 from dotenv import load_dotenv
-load_dotenv(override=True)
-
+load_dotenv()
 
 from datetime import datetime, timedelta, timezone
 import math
 import os
 import secrets
 import sqlite3
-from flask import Flask, render_template, flash, request, redirect, url_for, session, abort
+from flask import Flask, Blueprint, render_template, flash, request, redirect, url_for, session, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
@@ -45,22 +44,10 @@ def enable_sqlite_foreign_keys(connection, _):
         finally:
             cursor.close()
 
-
-with app.app_context():
-    event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
-
-with app.app_context():
-    with db.engine.connect() as connection:
-        columns = [
-            row[1] for row in
-            connection.exec_driver_sql("PRAGMA table_info(listing)")
-        ]
-
-        if columns and "category" not in columns:
-            connection.exec_driver_sql(
-                "ALTER TABLE listing ADD COLUMN category VARCHAR(50) NOT NULL DEFAULT 'Other'"
-            )
-            connection.commit()
+# def extract_exact_domain(email: str) -> str | None:
+#   if not email or "@" not in email:
+#     return None
+#   return email.strip().lower().split("@")[-1]
 
 def to_utc(value):
     """Return a timezone-aware UTC datetime for SQLite-loaded values."""
@@ -71,12 +58,43 @@ def to_utc(value):
     return value.astimezone(timezone.utc)
 
 
+with app.app_context():
+    event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
+
+communities_bp = Blueprint("communities", __name__, url_prefix="/communities")
+class Community(db.Model):
+  __tablename__ = "communities"
+
+  id = db.Column(db.Integer, primary_key=True)
+  name = db.Column(db.String(80), unique=True, nullable=False)
+  slug = db.Column(db.String(80), unique=True, nullable=False)
+  email_domain = db.Column(
+      db.String(120), unique=True, index=True, nullable=False
+  )
+  description = db.Column(db.Text)
+  logo_path = db.Column(
+      db.String(255), nullable=True, default="assets/default_school.png"
+  )
+
+  # Automatically gives you a list of all User objects in this community
+  members = db.relationship(
+      "User", back_populates="community", lazy="selectin"
+  )
+
+
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     is_verified = db.Column(db.Boolean, default=False, nullable=False)
+    community_id = db.Column(
+      db.Integer, db.ForeignKey("communities.id"), nullable=True
+    )
+    role = db.Column(db.String(20), default="member")  # 'member', 'moderator'
+
+    # Automatically gives you the Community object this user belongs to
+    community = db.relationship("Community", back_populates="members")
 
     # Verification code fields
     verification_code_hash = db.Column(db.String(255), nullable=True)
@@ -123,11 +141,6 @@ class User(db.Model):
 class Listing(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
-    category = db.Column(
-    db.String(50),
-    nullable=False,
-    default="Other"
-)
     description = db.Column(db.Text, nullable=False)
     price = db.Column(db.Float, nullable=False)
 
@@ -195,13 +208,34 @@ class Message(db.Model):
     sender = db.relationship("User")
 
 
+class Post(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    community_id = db.Column(
+        db.Integer, db.ForeignKey("communities.id", ondelete="CASCADE"), nullable=False
+    )
+    author_id = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False
+    )
+    title = db.Column(db.String(120), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    community = db.relationship("Community", backref="posts")
+    author = db.relationship("User", backref="community_posts")
+
+
 def current_user():
     user_id = session.get("user_id")
     return db.session.get(User, user_id) if user_id is not None else None
 
 @app.context_processor
 def inject_user():
-    return {"user": current_user()}
+    user = current_user()
+    return {"user": user, "current_user": user}
 
 def saved_listings_token():
     if "saved_listings_token" not in session:
@@ -388,38 +422,16 @@ def verify_reset_token(token, max_age=1800):
         return None
 
 
-
 @app.route("/")
 def index():
-    q = request.args.get("q", "").strip()
-    category = request.args.get("category", "All")
-
-    categories = [
-        "Textbooks",
-        "Electronics",
-        "Furniture",
-        "Clothing",
-        "Sports & Recreation",
-        "School Supplies",
-        "Other"
-    ]
-
-    if category not in categories and category != "All":
-        category = "All"
-
-    listings = Listing.query.filter_by(
-        status="Available"
-    ).order_by(Listing.id.desc())
+    q = request.args.get("q", "")
+    listings = Listing.query.order_by(Listing.id.desc())
 
     if q:
         listings = listings.filter(Listing.title.contains(q))
 
-    if category != "All":
-        listings = listings.filter_by(category=category)
-
     user = current_user()
     saved_listing_ids = set()
-
     if user:
         saved_listing_ids = set(db.session.scalars(
             db.select(SavedListing.listing_id).filter_by(user_id=user.id)
@@ -429,68 +441,11 @@ def index():
         "index.html",
         listings=listings.all(),
         q=q,
-        category=category,
-        categories=categories,
         user=user,
         saved_listing_ids=saved_listing_ids,
         csrf_token=saved_listings_token() if user else None
     )
 
-@app.get("/my-listings")
-def my_listings():
-    user = current_user()
-
-    if not user:
-        session.clear()
-        return redirect(url_for("login"))
-
-    status_filter = request.args.get("status", "All")
-
-    if status_filter not in ("All", "Available", "Sold"):
-        status_filter = "All"
-
-    query = db.select(Listing).where(
-        Listing.user_id == user.id
-    )
-
-    total_count = db.session.scalar(
-        db.select(db.func.count(Listing.id)).where(
-            Listing.user_id == user.id
-        )
-    ) or 0
-
-    available_count = db.session.scalar(
-        db.select(db.func.count(Listing.id)).where(
-            Listing.user_id == user.id,
-            Listing.status == "Available"
-        )
-    ) or 0
-
-    sold_count = db.session.scalar(
-        db.select(db.func.count(Listing.id)).where(
-            Listing.user_id == user.id,
-            Listing.status == "Sold"
-        )
-    ) or 0
-
-    if status_filter != "All":
-        query = query.where(
-            Listing.status == status_filter
-        )
-
-    listings = db.session.scalars(
-        query.order_by(Listing.id.desc())
-    ).all()
-
-    return render_template(
-        "my_listings.html",
-        listings=listings,
-        status_filter=status_filter,
-        total_count=total_count,
-        available_count=available_count,
-        sold_count=sold_count,
-        user=user
-    )
 
 @app.get("/saved-listings")
 def saved_listings():
@@ -865,7 +820,6 @@ def parse_listing_price(price):
     return price_value
 
 
-
 @app.route("/create", methods=["GET", "POST"])
 def create_listing():
     if "user_id" not in session:
@@ -873,29 +827,13 @@ def create_listing():
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
-        category = request.form.get("category", "Other").strip()
         description = request.form.get("description", "").strip()
         price = request.form.get("price", "").strip()
 
-        allowed_categories = [
-            "Textbooks",
-            "Electronics",
-            "Furniture",
-            "Clothing",
-            "Sports & Recreation",
-            "School Supplies",
-            "Other"
-        ]
-
-        if (
-            not title
-            or not description
-            or not price
-            or category not in allowed_categories
-        ):
+        if not title or not description or not price:
             return render_template(
                 "create_listing.html",
-                error="All fields are required. Please select a valid category."
+                error="All fields are required."
             )
 
         try:
@@ -918,7 +856,6 @@ def create_listing():
 
         listing = Listing(
             title=title,
-            category=category,
             description=description,
             price=price_value,
             user_id=session["user_id"]
@@ -949,7 +886,6 @@ def mark_sold(listing_id):
     return redirect(url_for("index"))
 
 
-
 @app.route("/edit/<int:listing_id>", methods=["GET", "POST"])
 def edit_listing(listing_id):
     if "user_id" not in session:
@@ -962,30 +898,14 @@ def edit_listing(listing_id):
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
-        category = request.form.get("category", listing.category).strip()
         description = request.form.get("description", "").strip()
         price = request.form.get("price", "").strip()
 
-        allowed_categories = [
-            "Textbooks",
-            "Electronics",
-            "Furniture",
-            "Clothing",
-            "Sports & Recreation",
-            "School Supplies",
-            "Other"
-        ]
-
-        if (
-            not title
-            or not description
-            or not price
-            or category not in allowed_categories
-        ):
+        if not title or not description or not price:
             return render_template(
                 "edit_listing.html",
                 listing=listing,
-                error="All fields are required. Please select a valid category."
+                error="All fields are required."
             )
 
         try:
@@ -1009,7 +929,6 @@ def edit_listing(listing_id):
             )
 
         listing.title = title
-        listing.category = category
         listing.description = description
         listing.price = price_value
 
@@ -1039,9 +958,185 @@ def delete_listing(listing_id):
     return redirect(url_for("index"))
 
 
+@app.get("/my-listings")
+def my_listings():
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    status_filter = request.args.get("status", "All")
+    if status_filter not in ("All", "Available", "Sold"):
+        status_filter = "All"
+
+    all_listings = db.session.scalars(
+        db.select(Listing)
+        .where(Listing.user_id == user.id)
+    ).all()
+
+    listings = all_listings
+    if status_filter != "All":
+        listings = [listing for listing in all_listings if listing.status == status_filter]
+
+    listings.sort(key=lambda listing: listing.id, reverse=True)
+
+    return render_template(
+        "my_listings.html",
+        listings=listings,
+        status_filter=status_filter,
+        total_count=len(all_listings),
+        available_count=sum(listing.status == "Available" for listing in all_listings),
+        sold_count=sum(listing.status == "Sold" for listing in all_listings),
+    )
+
+
+@communities_bp.route("/<slug>")
+def view_community(slug):
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    community = Community.query.filter_by(slug=slug).first()
+    if not community:
+        abort(404)
+
+    if user.community_id != community.id:
+        flash("Join this community to view it.", "warning")
+        return redirect(url_for("index"))
+
+    posts = db.session.scalars(
+        db.select(Post)
+        .where(Post.community_id == community.id)
+        .options(db.joinedload(Post.author))
+        .order_by(Post.created_at.desc(), Post.id.desc())
+    ).all()
+
+    return render_template(
+        "community.html",
+        community=community,
+        posts=posts,
+        member_count=len(community.members),
+    )
+
+
+@communities_bp.route("/<slug>/posts", methods=["POST"])
+def create_community_post(slug):
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    community = Community.query.filter_by(slug=slug).first_or_404()
+    if user.community_id != community.id:
+        abort(403)
+
+    title = request.form.get("title", "").strip()
+    content = request.form.get("content", "").strip()
+
+    if not title or not content:
+        flash("A post title and message are required.", "danger")
+        return redirect(url_for("communities.view_community", slug=slug))
+
+    if len(title) > 120:
+        flash("Post titles must be 120 characters or fewer.", "danger")
+        return redirect(url_for("communities.view_community", slug=slug))
+
+    if len(content) > 4000:
+        flash("Posts must be 4000 characters or fewer.", "danger")
+        return redirect(url_for("communities.view_community", slug=slug))
+
+    db.session.add(Post(
+        community_id=community.id,
+        author_id=user.id,
+        title=title,
+        content=content,
+    ))
+    db.session.commit()
+
+    flash("Your community post was published.", "success")
+    return redirect(url_for("communities.view_community", slug=slug), code=303)
+
+
+@communities_bp.route("/<slug>/posts/<int:post_id>/delete", methods=["POST"])
+def delete_community_post(slug, post_id):
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    community = Community.query.filter_by(slug=slug).first_or_404()
+    if user.community_id != community.id:
+        abort(403)
+
+    post = db.session.scalar(db.select(Post).where(Post.id == post_id, Post.community_id == community.id))
+    if post is None:
+        abort(404)
+    if post.author_id != user.id:
+        abort(403)
+
+    db.session.delete(post)
+    db.session.commit()
+    flash("Your post was deleted.", "success")
+    return redirect(url_for("communities.view_community", slug=slug), code=303)
+
+
+@communities_bp.route("/join-my-community", methods=["POST"])
+def join_my_community():
+    user = current_user()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if user.community:
+        return redirect(url_for("communities.view_community", slug=user.community.slug))
+
+    email_parts = user.email.strip().lower().rsplit("@", 1)
+    domain = email_parts[-1] if len(email_parts) == 2 else ""
+    community = Community.query.filter_by(email_domain=domain).first()
+
+    if not community and domain == "students.towson.edu":
+        community = Community(
+            name="Towson University",
+            slug="towson",
+            email_domain=domain,
+            description="Official campus community for Towson students.",
+            logo_path="assets/towson.png",
+        )
+        db.session.add(community)
+
+    if not community:
+        flash("This community has not been created yet.", "danger")
+        return redirect(url_for("index"))
+
+    if community.slug == "towson":
+        community.logo_path = "assets/towson.png"
+
+    user.community = community
+    db.session.commit()
+
+    flash(f"Welcome to {community.name}!", "success")
+    return redirect(url_for("communities.view_community", slug=community.slug))
+
+
+app.register_blueprint(communities_bp)
+
+
 if __name__ == "__main__":
     with app.app_context():
-        db.drop_all()
         db.create_all()
+        towson = Community.query.filter_by(email_domain="students.towson.edu").first()
+        if not towson:
+            towson = Community(
+                name="Towson University",
+                slug="towson",
+                email_domain="students.towson.edu",
+                description="Official campus community for Towson students.",
+                logo_path="assets/towson.png",
+            )
+            db.session.add(towson)
+        else:
+            towson.logo_path = "assets/towson.png"
+        db.session.commit()
 
     app.run(debug=True)

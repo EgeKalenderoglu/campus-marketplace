@@ -1,23 +1,31 @@
-
 from dotenv import load_dotenv
 load_dotenv(override=True)
 
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import math
 import os
 import secrets
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, session, abort
+from flask import Flask, render_template, flash, request, redirect, url_for, session, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+from mailer import send_verification_email
 
 import moderation
 
 app = Flask(__name__)
+
+app.config["MAIL_SERVER"] = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
+app.config["MAIL_PORT"] = int(os.environ.get("MAIL_PORT", "587"))
+app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME")
+app.config["MAIL_PASSWORD"] = os.environ.get("MAIL_PASSWORD")
+app.config["MAIL_DEFAULT_SENDER"] = os.environ.get(
+    "MAIL_DEFAULT_SENDER", os.environ.get("MAIL_USERNAME")
+)
 
 app.config["SECRET_KEY"] = os.environ.get(
     "SECRET_KEY", "dev-secret-change-before-deployment"
@@ -54,11 +62,62 @@ with app.app_context():
     event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
 
 
+def to_utc(value):
+    """Return a timezone-aware UTC datetime for SQLite-loaded values."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    is_verified = db.Column(db.Boolean, default=False, nullable=False)
+
+    # Verification code fields
+    verification_code_hash = db.Column(db.String(255), nullable=True)
+    verification_expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    verification_attempts = db.Column(db.Integer, default=0, nullable=False)
+    last_code_sent_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def generate_verification_code(self, ttl_minutes: int = 15) -> str:
+        """Generates a cryptographically secure 6-digit code and stores its hash."""
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        now = datetime.now(timezone.utc)
+
+        self.verification_code_hash = generate_password_hash(code, method="pbkdf2:sha256")
+        self.verification_expires_at = now + timedelta(minutes=ttl_minutes)
+        self.verification_attempts = 0
+        self.last_code_sent_at = now
+        return code
+
+    def verify_code(self, submitted_code: str, max_attempts: int = 5) -> tuple[bool, str]:
+        """Validates the submitted 6-digit code."""
+        now = datetime.now(timezone.utc)
+
+        if not self.verification_code_hash or not self.verification_expires_at:
+            return False, "No active verification code. Please request a new one."
+
+        if now > to_utc(self.verification_expires_at):
+            return False, "This code has expired. Please request a new one."
+
+        if self.verification_attempts >= max_attempts:
+            return False, "Too many failed attempts. Please request a new code."
+
+        if not check_password_hash(self.verification_code_hash, submitted_code.strip()):
+            self.verification_attempts += 1
+            return False, "Invalid verification code."
+
+        # Success: mark verified and clear temporary code fields
+        self.is_verified = True
+        self.verification_code_hash = None
+        self.verification_expires_at = None
+        self.verification_attempts = 0
+        return True, "Email verified successfully."
 
 
 class Listing(db.Model):
@@ -533,18 +592,77 @@ def register():
         user = User(
             username=username,
             email=email,
-            password_hash=generate_password_hash(password)
+            password_hash=generate_password_hash(password, method="pbkdf2:sha256")
         )
+        code = user.generate_verification_code(ttl_minutes=15)
 
         db.session.add(user)
         db.session.commit()
 
         session.clear()
-        session["user_id"] = user.id
+        session["pending_verification_email"] = user.email
 
-        return redirect(url_for("index"))
+        try:
+            send_verification_email(user.email, code)
+        except Exception as error:
+            flash(f"Account created, but the verification email could not be sent: {error}", "danger")
+        else:
+            flash("We sent a 6-digit code to your email. Check Junk if you dont see it.", "info")
+
+        return redirect(url_for("verify_email"))
 
     return render_template("register.html")
+
+@app.route("/verify-email", methods=["GET", "POST"])
+def verify_email():
+    email = session.get("pending_verification_email")
+    if not email:
+        return redirect(url_for("register"))
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return redirect(url_for("register"))
+
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        ok, message = user.verify_code(code)
+        db.session.commit()
+
+        if ok:
+            session.pop("pending_verification_email", None)
+            flash(message, "success")
+            return redirect(url_for("login"))
+
+        flash(message, "danger")
+
+    return render_template("verify_email.html", email=email)
+
+
+@app.route("/resend-code", methods=["POST"])
+def resend_code():
+    email = session.get("pending_verification_email")
+    user = User.query.filter_by(email=email).first() if email else None
+
+    if not user or user.is_verified:
+        return redirect(url_for("register"))
+
+    # 60-second cooldown to prevent spam and Outlook rate-limiting
+    now = datetime.now(timezone.utc)
+    if user.last_code_sent_at and (now - to_utc(user.last_code_sent_at)) < timedelta(seconds=60):
+        flash("Please wait 60 seconds before requesting another code.", "warning")
+        return redirect(url_for("verify_email"))
+
+    code = user.generate_verification_code(ttl_minutes=15)
+    db.session.commit()
+
+    try:
+        send_verification_email(user.email, code)
+    except Exception as error:
+        flash(f"A new code could not be sent: {error}", "danger")
+    else:
+        flash("A new 6-digit code has been sent.", "info")
+
+    return redirect(url_for("verify_email"))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -721,7 +839,7 @@ def reset_password(token):
                 error="Passwords do not match."
             )
 
-        user.password_hash = generate_password_hash(password)
+        user.password_hash = generate_password_hash(password, method="pbkdf2:sha256")
         db.session.commit()
 
         return redirect(url_for("login"))
@@ -923,6 +1041,7 @@ def delete_listing(listing_id):
 
 if __name__ == "__main__":
     with app.app_context():
+        db.drop_all()
         db.create_all()
 
     app.run(debug=True)

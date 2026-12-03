@@ -887,3 +887,185 @@ main > .container {
     background: #eff6ff;
     color: #1d4ed8;
 }
+
+/* Community forum */
+.community-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.community-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    border-radius: 20px;
+    padding: 32px;
+    margin-bottom: 24px;
+}
+
+.community-brand {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.community-logo {
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.community-brand h1 {
+    margin: 6px 0;
+    font-size: clamp(28px, 4vw, 42px);
+}
+
+.community-brand p:last-child {
+    color: #64748b;
+}
+
+.community-member-count {
+    min-width: 100px;
+    text-align: center;
+    background: white;
+    border: 1px solid #dbeafe;
+    border-radius: 14px;
+    padding: 16px;
+}
+
+.community-member-count strong,
+.community-member-count span {
+    display: block;
+}
+
+.community-member-count strong {
+    font-size: 24px;
+}
+
+.community-member-count span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.community-composer,
+.community-post,
+.community-empty {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+}
+
+.community-composer {
+    padding: 24px;
+    margin-bottom: 32px;
+}
+
+.community-composer h2 {
+    margin-top: 0;
+}
+
+.community-composer textarea {
+    min-height: 120px;
+}
+
+.community-composer button {
+    align-self: flex-end;
+}
+
+.community-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.community-feed .section-heading {
+    margin-bottom: 0;
+}
+
+.community-feed .section-heading span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.community-post {
+    padding: 22px;
+}
+
+.community-post-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.community-post-header h3 {
+    margin: 0 0 6px;
+}
+
+.community-post-meta {
+    color: #64748b;
+    font-size: 13px;
+    margin: 0;
+}
+
+.community-post-content {
+    margin: 18px 0 0;
+    white-space: pre-wrap;
+    line-height: 1.7;
+}
+
+.community-post form {
+    display: block;
+}
+
+.community-delete-button {
+    background: transparent;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    padding: 8px 12px;
+    margin: 0;
+}
+
+.community-delete-button:hover {
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.community-empty {
+    text-align: center;
+    padding: 48px 24px;
+}
+
+.community-empty h3 {
+    margin-top: 0;
+}
+
+@media (max-width: 600px) {
+    .community-header {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 24px;
+    }
+
+    .community-brand {
+        align-items: flex-start;
+    }
+
+    .community-logo {
+        width: 64px;
+        height: 64px;
+    }
+
+    .community-member-count {
+        width: 100%;
+    }
+
+    .community-post-header {
+        flex-direction: column;
+    }
+}

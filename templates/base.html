@@ -14,6 +14,30 @@
                 Campus Marketplace
             </a>
 
+            <!-- Display flashed error/success messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}" role="alert">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <!-- Join button (only shown if they haven't joined yet) -->
+            {% if not current_user.community %}
+            <form action="{{ url_for('communities.join_my_community') }}" method="POST">
+                <button type="submit" class="btn btn-primary">
+                Join your community!!
+                </button>
+            </form>
+            {% else %}
+            <a href="{{ url_for('communities.view_community', slug=current_user.community.slug) }}" class="btn btn-success">
+                Go to {{ current_user.community.name }}
+            </a>
+            {% endif %}
+
             <div class="nav-links">
                 <a href="{{ url_for('index') }}">Marketplace</a>
 

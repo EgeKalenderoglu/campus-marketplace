@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}{{ community.name }} Community - Campus Marketplace{% endblock %}
+
+{% block content %}
+<div class="community-container">
+    <section class="community-header">
+        <div class="community-brand">
+            <img
+                src="{{ url_for('static', filename=community.logo_path or 'assets/default_school.png') }}"
+                alt="{{ community.name }} logo"
+                class="community-logo"
+            >
+            <div>
+                <p class="eyebrow">Campus Community</p>
+                <h1>{{ community.name }}</h1>
+                <p>{{ community.description or "Talk and share updates with students at your campus." }}</p>
+            </div>
+        </div>
+        <div class="community-member-count">
+            <strong>{{ member_count }}</strong>
+            <span>Members</span>
+        </div>
+    </section>
+
+    <section class="community-composer">
+        <h2>Create a post</h2>
+        <form method="POST" action="{{ url_for('communities.create_community_post', slug=community.slug) }}">
+            <label for="community-post-title">Title</label>
+            <input
+                id="community-post-title"
+                type="text"
+                name="title"
+                maxlength="120"
+                placeholder="What's happening on campus?"
+                required
+            >
+
+            <label for="community-post-content">Message</label>
+            <textarea
+                id="community-post-content"
+                name="content"
+                rows="5"
+                maxlength="4000"
+                placeholder="Share an update, question, event, or campus discussion..."
+                required
+            ></textarea>
+
+            <button type="submit">Publish Post</button>
+        </form>
+    </section>
+
+    <section class="community-feed">
+        <div class="section-heading">
+            <h2>Community Feed</h2>
+            <span>{{ posts|length }} post{{ '' if posts|length == 1 else 's' }}</span>
+        </div>
+
+        {% if posts %}
+            {% for post in posts %}
+            <article class="community-post">
+                <div class="community-post-header">
+                    <div>
+                        <h3>{{ post.title }}</h3>
+                        <p class="community-post-meta">
+                            Posted by <strong>{{ post.author.username }}</strong>
+                            {% if post.created_at %}
+                            · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }}
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    {% if post.author_id == user.id %}
+                    <form
+                        method="POST"
+                        action="{{ url_for('communities.delete_community_post', slug=community.slug, post_id=post.id) }}"
+                        onsubmit="return confirm('Delete this post?');"
+                    >
+                        <button type="submit" class="community-delete-button">Delete</button>
+                    </form>
+                    {% endif %}
+                </div>
+                <p class="community-post-content">{{ post.content }}</p>
+            </article>
+            {% endfor %}
+        {% else %}
+            <div class="community-empty">
+                <h3>Start the conversation</h3>
+                <p>Be the first member to share an update with {{ community.name }}.</p>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

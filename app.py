@@ -394,6 +394,11 @@ def message_content():
         return content, f"Messages can contain up to {MAX_MESSAGE_LENGTH} characters."
     if "\x00" in content:
         return content, "Your message contains an invalid character."
+
+    moderation_result = moderation.moderate_message(content)
+    if not moderation_result["allowed"]:
+        return content, moderation_result["reason"]
+
     return content, None
 
 
@@ -1412,6 +1417,11 @@ def create_community_post(slug):
 
     if len(content) > 4000:
         flash("Posts must be 4000 characters or fewer.", "danger")
+        return redirect(url_for("communities.view_community", slug=slug))
+
+    moderation_result = moderation.moderate_post(title, content)
+    if not moderation_result["allowed"]:
+        flash(moderation_result["reason"], "danger")
         return redirect(url_for("communities.view_community", slug=slug))
 
     db.session.add(Post(

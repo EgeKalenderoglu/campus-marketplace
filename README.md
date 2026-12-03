@@ -4,14 +4,17 @@ Campus Marketplace is a web application developed for COSC 412 Software Engineer
 
 ## Current Features
 
-- Create marketplace listings
-- Enter a title, description, and price for each listing
-- Validate required listing fields
-- Validate listing prices
-- Display available listings on the marketplace homepage
-- Search listings by title
-- Display a message when no listings match a search
-- Reset a search to display all listings
+- Create, search, filter, and save marketplace listings with categories and AI moderation.
+- Register with email verification, recover a password, and participate in campus communities.
+- Message a seller from a listing and return to the thread through **Messages**.
+- Schedule campus meetups, confirm completed exchanges, and offer trades from an existing conversation.
+
+## Meetups, Sales, and Trades
+
+- Open **Campus meetup** in a conversation. Either participant can propose a future date and time in Eastern time at a designated Towson location. The other participant can accept or decline, and either participant can cancel an upcoming meetup. The campus options are the University Union, Albert S. Cook Library, and Center for the Arts main entrances.
+- Open **Exchange and trade** after a sale. The buyer and seller each confirm once. The second confirmation marks the listing sold. A meetup is optional.
+- To barter, the buyer selects one of their own available listings and sends an offer. The seller accepts or declines. After the trade takes place, both participants confirm and both listings are marked sold together.
+- Each conversation can have one active meetup and one active trade offer. A pending or accepted offer leaves both items available elsewhere. If either item sells or is deleted, the trade can no longer complete. Sellers can still use the existing manual **Mark Sold** action.
 
 ## Technologies
 
@@ -78,7 +81,7 @@ Startup upgrades the configured database. For deployments that import the Flask 
 python migrate_db.py
 ```
 
-The migration can be run repeatedly. Existing listing categories and verification status are retained. Listings without a category receive `Other`. Accounts from schemas that predate verification must verify their email. They can sign in with their password to reach the verification screen and request a code.
+The migration can be run repeatedly. It creates the meetup and exchange tables alongside existing conversations and messages. Existing listing categories and verification status are retained. Listings without a category receive `Other`. Accounts from schemas that predate verification must verify their email. They can sign in with their password to reach the verification screen and request a code.
 
 ## Automated Testing
 
@@ -86,7 +89,7 @@ The migration can be run repeatedly. Existing listing categories and verificatio
 venv/bin/python -m pytest -v
 ```
 
-Tests use a temporary SQLite database and stub external SMTP and AI calls. Coverage includes listings, filters, moderation, saved listings, messaging, email verification, password recovery, account deletion, and campus communities.
+Tests use a temporary SQLite database and stub external SMTP and AI calls. Coverage includes listings, filters, moderation, saved listings, messaging, email verification, password recovery, account deletion, campus communities, meetup validation, trade offers, concurrent exchange confirmation, and schema upgrades.
 
 ## Continuous Integration
 

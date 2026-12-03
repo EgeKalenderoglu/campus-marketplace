@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app import app, db, Listing, SavedListing, User
+from conftest import post_form, signed_in_client
 
 
 @pytest.fixture
@@ -14,6 +15,7 @@ def marketplace(simulated_login_client):
         username="seller",
         email="seller@example.edu",
         password_hash="test-password-placeholder",
+        is_verified=True,
     )
     seller_listing = Listing(
         title="Physics Textbook", description="Second edition", price=20,
@@ -35,13 +37,6 @@ def bookmark(client, listing_id, action, **fields):
         f"/listings/{listing_id}/bookmark",
         data={"action": action, "csrf_token": token, **fields},
     )
-
-
-def signed_in_client(user_id):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["user_id"] = user_id
-    return client
 
 
 def test_save_and_unsave_listing(marketplace):
@@ -75,7 +70,10 @@ def test_save_and_unsave_listing(marketplace):
 @pytest.mark.parametrize("user_id", [None, 99999])
 def test_saved_listings_require_login(marketplace, user_id):
     _, _, _, listing_id, _ = marketplace
-    client = app.test_client() if user_id is None else signed_in_client(user_id)
+    client = app.test_client()
+    if user_id is not None:
+        with client.session_transaction() as session:
+            session["user_id"] = user_id
     home = client.get("/")
     assert b'href="/saved-listings"' not in home.data
     assert b"Save Listing" not in home.data
@@ -87,7 +85,8 @@ def test_saved_listings_require_login(marketplace, user_id):
         assert response.location == "/login"
 
     if user_id is not None:
-        client = signed_in_client(user_id)
+        with client.session_transaction() as session:
+            session["user_id"] = user_id
     assert client.get("/saved-listings").location == "/login"
     assert SavedListing.query.count() == 0
 
@@ -163,7 +162,7 @@ def test_deleting_listing_cascades_to_bookmarks(marketplace):
     ])
     db.session.commit()
 
-    assert seller.post(f"/delete/{listing_id}").status_code == 302
+    assert post_form(seller, f"/delete/{listing_id}", page="/my-listings").status_code == 302
     assert SavedListing.query.filter_by(listing_id=listing_id).count() == 0
     assert db.session.get(SavedListing, (seller_id, buyer_listing_id)) is not None
     assert b"You haven't saved any listings yet." in buyer.get("/saved-listings").data

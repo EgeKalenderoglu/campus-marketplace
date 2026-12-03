@@ -1,13 +1,14 @@
 import pytest
 
 from app import Conversation, Listing, MAX_MESSAGE_LENGTH, Message, User, app, db
+from conftest import post_form, signed_in_client
 
 
 @pytest.fixture
 def marketplace():
     with app.app_context():
         users = {
-            role: User(username=role, email=f"{role}@example.edu", password_hash="placeholder")
+            role: User(username=role, email=f"{role}@example.edu", password_hash="placeholder", is_verified=True)
             for role in ("buyer", "seller", "other")
         }
         listing = Listing(title="Calculus Textbook", description="Used textbook", price=25, user=users["seller"])
@@ -17,12 +18,7 @@ def marketplace():
         ids = {role: user.id for role, user in users.items()}
         listing_id, ownerless_id = listing.id, ownerless.id
 
-    clients = {}
-    for role, user_id in ids.items():
-        client = app.test_client()
-        with client.session_transaction() as session:
-            session["user_id"] = user_id
-        clients[role] = client
+    clients = {role: signed_in_client(user_id) for role, user_id in ids.items()}
 
     return clients, ids, listing_id, ownerless_id
 
@@ -192,7 +188,7 @@ def test_marking_a_listing_sold_preserves_messaging(marketplace):
     clients, _, listing_id, _ = marketplace
     buyer, seller = clients["buyer"], clients["seller"]
     url = start_conversation(buyer, listing_id)
-    assert seller.post(f"/mark-sold/{listing_id}").status_code == 302
+    assert post_form(seller, f"/mark-sold/{listing_id}", page="/my-listings").status_code == 302
     assert seller.get(url).status_code == 200
     assert post_message(seller, url, "The item has sold.").status_code == 303
     assert b"The item has sold." in buyer.get(url).data
@@ -214,7 +210,7 @@ def test_deletion_cleans_up_only_affected_threads(marketplace, deleted):
     start_conversation(seller if deleted == "buyer" else buyer, unrelated_id)
 
     if deleted == "listing":
-        assert seller.post(f"/delete/{listing_id}").status_code == 302
+        assert post_form(seller, f"/delete/{listing_id}", page="/my-listings").status_code == 302
     else:
         client = clients[deleted]
         client.get("/account-settings")

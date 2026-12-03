@@ -26,15 +26,16 @@
             {% endwith %}
 
             <!-- Join button (only shown if they haven't joined yet) -->
-            {% if not current_user.community %}
+            {% if user and not user_community %}
             <form action="{{ url_for('communities.join_my_community') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ form_token() }}">
                 <button type="submit" class="btn btn-primary">
                 Join your community!!
                 </button>
             </form>
-            {% else %}
-            <a href="{{ url_for('communities.view_community', slug=current_user.community.slug) }}" class="btn btn-success">
-                Go to {{ current_user.community.name }}
+            {% elif user_community %}
+            <a href="{{ url_for('communities.view_community', slug=user_community.slug) }}" class="btn btn-success">
+                Go to {{ user_community.name }}
             </a>
             {% endif %}
 
@@ -49,6 +50,7 @@
                     <a class="button" href="{{ url_for('create_listing') }}">+ Sell</a>
 
                     <form method="POST" action="{{ url_for('logout') }}">
+                        <input type="hidden" name="csrf_token" value="{{ form_token() }}">
                         <button type="submit">Logout</button>
                     </form>
                 {% else %}

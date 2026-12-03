@@ -1069,3 +1069,11 @@ main > .container {
         flex-direction: column;
     }
 }
+
+.message-form {
+    margin-top: 20px;
+}
+
+.message-content {
+    overflow-wrap: anywhere;
+}

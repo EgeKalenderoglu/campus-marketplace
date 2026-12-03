@@ -22,6 +22,7 @@
         {% endif %}
 
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ form_token() }}">
 
             <label for="title">Item Title</label>
             <input type="text" id="title" name="title"
@@ -29,13 +30,10 @@
 
             <label for="category">Category</label>
             <select id="category" name="category" required>
-                <option value="Textbooks" {% if listing.category == "Textbooks" %}selected{% endif %}>Textbooks</option>
-                <option value="Electronics" {% if listing.category == "Electronics" %}selected{% endif %}>Electronics</option>
-                <option value="Furniture" {% if listing.category == "Furniture" %}selected{% endif %}>Furniture</option>
-                <option value="Clothing" {% if listing.category == "Clothing" %}selected{% endif %}>Clothing</option>
-                <option value="Sports & Recreation" {% if listing.category == "Sports & Recreation" %}selected{% endif %}>Sports & Recreation</option>
-                <option value="School Supplies" {% if listing.category == "School Supplies" %}selected{% endif %}>School Supplies</option>
-                <option value="Other" {% if listing.category == "Other" %}selected{% endif %}>Other</option>
+                {% set selected_category = request.form.get("category", listing.category) %}
+                {% for option in listing_categories %}
+                    <option value="{{ option }}" {% if selected_category == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
             </select>
 
             <label for="description">Description</label>

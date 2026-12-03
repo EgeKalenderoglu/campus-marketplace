@@ -62,36 +62,31 @@ Install the dependencies:
 python -m pip install -r requirements.txt
 ```
 
-Run the application:
+Set `SECRET_KEY` to a stable, random value. Without it, sessions and reset links expire when the process restarts. Set `PUBLIC_BASE_URL` to the browser-facing origin. Local development defaults to `http://localhost:5000`. An HTTPS origin enables secure session cookies. Redact password reset paths in any reverse proxy or WSGI access logs because the URL contains a bearer token.
+
+Set `MAIL_USERNAME` and `MAIL_PASSWORD` for email verification and password recovery. The mailer defaults to Gmail SMTP on port 587 and uses a Gmail app password. `MAIL_SERVER`, `MAIL_PORT`, and `MAIL_DEFAULT_SENDER` can override the SMTP host, port, and sender.
+
+Start the application at `http://localhost:5000`:
 
 ```bash
 python app.py
 ```
 
-Open the application in a browser at:
+Startup upgrades the configured database. For deployments that import the Flask app through a WSGI server, run the migration separately against the configured `DATABASE_URL` before serving traffic:
 
-```text
-http://127.0.0.1:5000
+```bash
+python migrate_db.py
 ```
+
+The migration can be run repeatedly. Existing listing categories and verification status are retained. Listings without a category receive `Other`. Accounts from schemas that predate verification must verify their email. They can sign in with their password to reach the verification screen and request a code.
 
 ## Automated Testing
 
-The project currently includes automated tests for the Create Listing and Search features.
-
-Run all tests with:
-
 ```bash
-python -m pytest -v
+venv/bin/python -m pytest -v
 ```
 
-The current test suite checks:
-
-- Create Listing page loads successfully
-- Required listing fields are validated
-- Invalid prices are rejected
-- Search returns matching listings
-- Search displays a no-results message when appropriate
-- Resetting search displays all listings
+Tests use a temporary SQLite database and stub external SMTP and AI calls. Coverage includes listings, filters, moderation, saved listings, messaging, email verification, password recovery, account deletion, and campus communities.
 
 ## Continuous Integration
 

@@ -31,7 +31,7 @@ def populate_demo():
         name: User(
             username=name,
             email=f"{name}@{DEMO_DOMAIN}",
-            password_hash=generate_password_hash(DEMO_PASSWORD),
+            password_hash=generate_password_hash(DEMO_PASSWORD, method="pbkdf2:sha256"),
             is_verified=True,
             community=community,
         )

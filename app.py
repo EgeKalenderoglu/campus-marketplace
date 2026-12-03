@@ -165,6 +165,46 @@ class User(db.Model):
             return True, "Email verified successfully."
         return False, "Invalid verification code."
 
+    def verify_recovery_code(self, submitted_code, max_attempts=5):
+        now = datetime.now(timezone.utc)
+        if not self.verification_code_hash or not self.verification_expires_at:
+            return False, "No active recovery code. Please request a new one."
+        if now > to_utc(self.verification_expires_at):
+            return False, "This recovery code has expired. Please request a new one."
+        if self.verification_attempts >= max_attempts:
+            return False, "Too many failed attempts. Please request a new code."
+
+        valid = bool(re.fullmatch(r"[0-9]{6}", submitted_code)) and check_password_hash(
+            self.verification_code_hash, submitted_code
+        )
+        result = db.session.execute(
+            db.update(User)
+            .where(
+                User.id == self.id,
+                User.password_hash == self.password_hash,
+                User.is_verified.is_(True),
+                User.verification_code_hash == self.verification_code_hash,
+                User.verification_attempts < max_attempts,
+            )
+            .values(
+                **(
+                    dict(
+                        verification_code_hash=None,
+                        verification_expires_at=None,
+                        verification_attempts=0,
+                    )
+                    if valid
+                    else dict(verification_attempts=User.verification_attempts + 1)
+                )
+            )
+        )
+        db.session.commit()
+        if result.rowcount != 1:
+            return False, "This recovery code is no longer active."
+        if valid:
+            return True, "Logged in with a one-time recovery code."
+        return False, "Invalid recovery code."
+
 
 def new_verification_code(now):
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -971,24 +1011,28 @@ def login():
 
         user = User.query.filter_by(email=email).first()
 
-        if not user or not check_password_hash(
-            user.password_hash, password
-        ):
-            return render_template(
-                "login.html",
-                error="Invalid email or password."
-            )
+        if not user:
+            return render_template("login.html", error="Invalid email or password.")
 
-        session.clear()
-        if not user.is_verified:
-            session["pending_verification_id"] = user.id
-            session["pending_verification_version"] = credential_version(user, "verification")
-            return redirect(url_for("verify_email"))
+        if check_password_hash(user.password_hash, password):
+            session.clear()
+            if not user.is_verified:
+                session["pending_verification_id"] = user.id
+                session["pending_verification_version"] = credential_version(user, "verification")
+                return redirect(url_for("verify_email"))
 
-        session["user_id"] = user.id
-        session["credential_version"] = credential_version(user, "session")
+            session["user_id"] = user.id
+            session["credential_version"] = credential_version(user, "session")
+            return redirect(url_for("index"))
 
-        return redirect(url_for("index"))
+        recovery_ok, _ = user.verify_recovery_code(password)
+        if recovery_ok:
+            session.clear()
+            session["user_id"] = user.id
+            session["credential_version"] = credential_version(user, "session")
+            return redirect(url_for("index"))
+
+        return render_template("login.html", error="Invalid email or password.")
 
     return render_template("login.html")
 
@@ -1085,18 +1129,24 @@ def forgot_password():
         email = request.form.get("email", "").strip().lower()
         user = User.query.filter_by(email=email).first()
 
-        if user:
-            token = generate_reset_token(user)
-            reset_path = url_for("reset_password", token=token)
-            reset_link = app.config["PUBLIC_BASE_URL"].rstrip("/") + reset_path
+        if user and user.is_verified:
+            now = datetime.now(timezone.utc)
+            code, recovery_fields = new_verification_code(now)
+            db.session.execute(
+                db.update(User)
+                .where(User.id == user.id, User.password_hash == user.password_hash)
+                .values(**recovery_fields)
+            )
+            db.session.commit()
+
             try:
-                send_password_reset_email(user.email, reset_link)
+                send_password_reset_email(user.email, code)
             except Exception:
-                app.logger.warning("Password reset email delivery failed")
+                app.logger.warning("Password recovery email delivery failed")
 
         return render_template(
             "forgot_password.html",
-            message="If an account exists with that email, you will receive a password reset link."
+            message="If an account exists with that email, you will receive a 6-digit login code."
         )
 
     return render_template("forgot_password.html")
